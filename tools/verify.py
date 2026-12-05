@@ -86,7 +86,7 @@ def dump(cid: int, show_en: bool):
             if e.condition:
                 bits.append(f"cond={e.condition}")
             if e.stack_name:
-                bits.append(f"stack={kr(e.stack_name)}({e.max_stacks})")
+                bits.append(f"stack={kr(e.stack_name, e.owner)}({e.max_stacks})")
             if e.chance and e.chance < 100:
                 bits.append(f"chance={e.chance}%")
             if e.duration not in (-1, 0):

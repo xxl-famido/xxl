@@ -69,13 +69,25 @@ STACK_KR: dict[str, str] = {
     "Focus": "비축",           # 코드XY 도장 패시브 【비축】(보통 공격마다 +1, 중첩별 5턴, 최대 3)
     "Fireline": "방화선",       # 델라크로이 파2 【방화선】(보통 공격마다 +1, 최대 10 — 필살기 시 중첩 수만큼 받는 배리어·치료 +3%)
     "Aegis": "용의 숨결 가호",  # 델라크로이 파3 【용의 숨결 가호】(필살기 시 4턴) — 방화선 5중첩·매 턴 배리어 게이트
+    "Framing": "피사체 선정",   # 말폰 파2·파3 【피사체 선정】(보통 공격·3턴마다 +1, 중첩별 4턴, 최대 3)
+}
+
+# 영문 스택명이 다른 동료와 겹칠 때 그 동료 스킬의 표시 이름(소유자 char id → 영문 → 한국어). 스택은 유닛마다 따로라
+# 동작은 겹치지 않고 표시만 갈린다 — 효과의 owner 로 먼저 찾고, 없으면 STACK_KR.
+STACK_KR_BY_OWNER: dict[int, dict[str, str]] = {
+    10447: {"Focus": "초점 맞추기"},   # 말폰 【초점 맞추기】(en 'Focus' = 코드XY 【비축】과 같은 영문)
 }
 
 
-def kr(name: str | None) -> str:
-    """Return the Korean stack name, or the original if unmapped/empty."""
+def kr(name: str | None, owner: int = 0) -> str:
+    """Return the Korean stack name, or the original if unmapped/empty.
+    owner(효과 소유 char id)가 주어지면 그 동료의 이름표(STACK_KR_BY_OWNER)를 먼저 본다."""
     if not name:
         return name or ""
+    if owner:
+        own = STACK_KR_BY_OWNER.get(owner)
+        if own and name in own:
+            return own[name]
     return STACK_KR.get(name, name)
 
 

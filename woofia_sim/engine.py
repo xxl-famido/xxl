@@ -193,6 +193,7 @@ class Subscription:
     per_turn: bool = False                 # "(only once per turn)" 트리거 — 턴당 1회만 발동(코드XY 파2: 행동 +1·CD −1 둘 다,
                                            #   원본 트리 805 제한이 두 효과에 각각 붙음 — 해석 10446-P1-action-cd-once)
     fired_turn: int = 0                    # per_turn 구독이 마지막으로 발동한 턴
+    need_hit: bool = False                 # "target(s) hit" — 이번 행동 본문이 목표물에 피해를 줬을 때만(Unit.act_hits, 말폰 파5)
 
     def __post_init__(self) -> None:
         # 확률 트리거(제단 1012·1013 등) 아래의 CD 변동은 '확정 쿨'(Unit.cd_sure)에 넣지 않는다 — 표시해 둔다.
@@ -259,6 +260,7 @@ class Unit:
     stack_turns: dict[str, int] = field(default_factory=dict)  # remaining half-turns; -1 = permanent
     gate_snap: dict | None = None   # stacks snapshot at action start (target-gate사 pre-action state)
     act_snap: dict | None = None    # actor's OWN stacks snapshot at action start (consume-gate용)
+    act_hits: list = field(default_factory=list)  # 이번 행동 본문이 직접 피해를 준 대상(_record_hit, DoT 틱 제외) — need_hit 구독 판정
     barrier_snap: float | None = None  # 행동 시작 시 배리어 합 스냅샷 — 자기공격 배리어게이트가 "행동 전" 상태로 판정
                                        #  (평타가 부여한 배리어로 그 평타의 "배리어 보유 시" 추가타를 만족시키지 않게)
     subs: list[Subscription] = field(default_factory=list)
@@ -272,7 +274,7 @@ class Unit:
     taunt_turns: int = 0            # 조롱: >0이면 적이 이 아군을 강제 타격 (쿠모야마)
     taunt_since: int = 0            # 조롱 획득 시점(state.cur_action 스냅) — 다수 조롱 시 먼저 건 캐릭터에 어그로 집중
     hots: list = field(default_factory=list)  # [target, per_turn, turns_left, calc, heal_trigger] heal-over-time (heal_trigger = 설치 판정이 보통 공격·필살기인가 — 틱 반응은 HOT_TICK_FIRES_HEAL_RECEIVED 가 함께 정한다)
-    dots: list = field(default_factory=list)  # [target, pct, turns_left, owner, src_skill, cast_snapshot] 지속딜(DoT)
+    dots: list = field(default_factory=list)  # [target, pct, turns_left, owner, src_skill, cast_snapshot, effect_key] 지속딜(DoT)
     cond_buffs: list = field(default_factory=list)  # (stack,stat,value,owner,skill,scaled,thresh) while stacks≥thresh
     stack_caps: dict = field(default_factory=dict)  # stack_name -> max count (from its definition line)
     stack_dur: dict = field(default_factory=dict)   # stack_name -> 고유 수명(턴). 한 번이라도 duration>0로 정의되면 타이머 스택
@@ -950,6 +952,8 @@ def _record_hit(caster: "Unit", tgt: "Unit", pct: float, action: str, act_kr: st
     dmg = round(atk * pct / 100 * out * inc * dot_mult * elem * (1 + sleep_bonus / 100), 2)
     tgt.hp -= dmg
     caster.damage_dealt += dmg
+    if snap is None:                 # 직접 타격만(DoT 틱 제외) — '적중한 목표물' 판정(need_hit)
+        caster.act_hits.append(tgt)
     if asleep:                     # "데미지를 받으면 효과 해제" — 첫 직접피격에 각성(받뎀증·수면 게이트 종료)
         tgt.stacks.pop("Sleep", None)
         tgt.stack_turns.pop("Sleep", None)
@@ -1198,7 +1202,7 @@ def apply_effect(effect: Effect, caster: Unit, state: BattleState,
                         for e in effect.sub_effects),
                     expires=expires,
                     installed_action=state.cur_action,
-                    per_turn=effect.per_turn))
+                    per_turn=effect.per_turn, need_hit=effect.need_hit))
             else:
                 # 갱신: installed_action 은 최초 설치 값을 유지한다 [assumed: 10301-SYN-10410]
                 if once:
@@ -1352,20 +1356,22 @@ def apply_effect(effect: Effect, caster: Unit, state: BattleState,
             # 지속딜(DoT): 매 턴 _tick_dots 가 같은 공식으로 한 번씩 적용한다 (지속 채널 = 평타뎀/EX효과
             # 안 받고 주는딜·받뎀만). 부여 시점엔 등록만. 같은 스킬의 DoT는 갱신(인스턴스 1개),
             # 다른 스킬의 DoT는 공존한다 (모이루 평타↔방어 도트, 최유희 도트 등 — 각각 별개 스킬).
+            # 같은 스킬·같은 배율이라도 **다른 줄**(설명문의 다른 줄)이면 공존한다(해석 10447-SIG-two-dots) — 말폰 도장 패시브의
+            # '피사체 선정≧3'·'초점 맞추기≧3' 두 줄(각 18%·3턴). 같은 줄 재적용만 갱신(버프의 줄 단위 dedup 과 같은 규칙).
             for tgt in targets:
                 snap = _dot_cast_snapshot(caster, tgt)   # 부여 시점 시전자 스펙 고정
                 # 같은 스킬의 서로 다른 도트 라인(최유희 궁: 단일 50% + 전체 25%)은 공존해야 하므로
                 # 마그니튜드도 키에 포함 — 같은 (스킬, 배율) 재적용만 갱신, 다른 배율은 별개 도트.
                 same = next((e for e in caster.dots if e[0] is tgt
                              and e[3] == effect.owner and e[4] == effect.src_skill
-                             and e[1] == effect.magnitude), None)
+                             and e[1] == effect.magnitude and e[6] == id(effect)), None)
                 if same:
                     same[1] = effect.magnitude          # 같은 스킬 재적용 -> 턴·스냅샷 갱신
                     same[2] = int(effect.duration)
                     same[5] = snap
                 else:
                     caster.dots.append([tgt, effect.magnitude, int(effect.duration),
-                                        effect.owner, effect.src_skill, snap])
+                                        effect.owner, effect.src_skill, snap, id(effect)])
                 state.record(caster.name,
                              f"{act_kr} 지속딜 → {tgt.name} {effect.magnitude:g}%/턴 ×{effect.duration}턴",
                              amount=0, src_id=effect.owner, src_skill=effect.src_skill)
@@ -1537,7 +1543,8 @@ def apply_effect(effect: Effect, caster: Unit, state: BattleState,
             amt = ("제거" if effect.magnitude <= -9000 else "전환" if switch_from is not None
                    else f"{(int(effect.magnitude) or 1):+d}중첩")
             # awaken (흑구/백구 등) = 각각 독립 확률 → 활성화된 것만 따로 한 줄씩
-            labels = [kr(n) for n in fired] if effect.awaken_with else ["·".join(kr(n) for n in fired)]
+            labels = ([kr(n, effect.owner) for n in fired] if effect.awaken_with
+                      else ["·".join(kr(n, effect.owner) for n in fired)])
             for label in labels:
                 state.record(caster.name, f"{act_kr} → {who} {label} {amt}",
                              amount=0, src_id=effect.owner, src_skill=effect.src_skill)
@@ -1879,6 +1886,9 @@ def _qualifies(sub: "Subscription", caster: Unit, target: Unit | None) -> bool:
         self_ok = snap.get(sub.gate_stack, 0) >= sub.gate_count
     else:
         self_ok = _gate_ok(caster, sub.gate_stack, sub.gate_count)
+    # "target(s) hit"(말폰 파5): 이번 행동 본문이 그 목표물에 실제로 피해를 줬어야 한다 — 피해 없는 버프 행동은 적중 대상이 없다
+    if sub.need_hit and (target is None or not any(t is target for t in caster.act_hits)):
+        return False
     # own-HP gate (몽규 연쇄 구원): the granted unit must hold the required HP% when it acts.
     if sub.self_hp_op is not None and not _hp_ok(caster, sub.self_hp_op, sub.self_hp_val):
         return False
@@ -2498,6 +2508,7 @@ def _take_action(unit: Unit, state: BattleState, forced_token: str | None = None
     # snapshot the actor's OWN stacks too — consume-on-attack gates (던컨 마도집중 소모)
     # read this so a stack the same action just gained doesn't trigger its own removal.
     unit.act_snap = dict(unit.stacks)
+    unit.act_hits = []                  # 이번 행동 본문의 적중 대상(need_hit) — 본문 적용 중 _record_hit 이 채운다
     unit.barrier_snap = unit.barrier    # 행동 전 배리어 — 자기공격 트리거의 배리어게이트 판정 기준
     before = len(state.log)
     for eff in skill.effects:
@@ -2514,6 +2525,7 @@ def _take_action(unit: Unit, state: BattleState, forced_token: str | None = None
     _fire_attack(unit, (event, "on_attack"), state, target, skip_action=skip)
     _fire_subs(unit, "on_action", state, target, skip_action=skip)   # may grant an extra action
     unit.act_snap = None
+    unit.act_hits = []
     unit.barrier_snap = None
     if target is not None:
         target.gate_snap = None
@@ -2617,7 +2629,7 @@ def _tick_dots(state: BattleState) -> None:
         state.cur_action_kind = "지속딜"
         kept = []
         for entry in u.dots:
-            tgt, pct, turns, src_id, src_skill, snap = entry
+            tgt, pct, turns, src_id, src_skill, snap = entry[:6]
             if tgt.alive:
                 _record_hit(u, tgt, pct, "dot", "지속", src_id, src_skill, state, snap=snap)
             entry[2] = turns - 1
