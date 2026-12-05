@@ -829,5 +829,20 @@
   "name_cn": "多拉克羅亞",
   "name_sc": "多拉克罗亚",
   "name_ja": "ドラクロイ"
+ },
+ "10447": {
+  "id": 10447,
+  "name_en": "Malphon",
+  "name_kr": "말폰",
+  "feature": "",
+  "rarity": 4,
+  "class": 4,
+  "element": 3,
+  "baseATK": 499,
+  "baseHP": 2500,
+  "hasRune": true,
+  "name_cn": "麥峯",
+  "name_sc": "麦峯",
+  "name_ja": "マルフォン"
  }
 }

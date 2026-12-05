@@ -1,0 +1,80 @@
+{
+  "config": {
+    "dummies": 3,
+    "dummyElement": 0,
+    "enemyAoe": false,
+    "enemyHits": 3,
+    "forceProc": true,
+    "hp10": false,
+    "incomingHpPct": 5,
+    "seed": 0,
+    "team": [
+      {
+        "allyUltAfter": false,
+        "fedAction": null,
+        "id": 10447,
+        "position": 1,
+        "priority": null,
+        "rotation": null,
+        "rune": true,
+        "skill": 10
+      }
+    ],
+    "turnPlans": {},
+    "turns": 10
+  },
+  "dps": 55830.85,
+  "events": {
+    "byActionKind": {
+      "보통공격": 27,
+      "지속딜": 48,
+      "패시브": 9,
+      "피격": 60,
+      "필살기": 45
+    },
+    "byOutput": {
+      "-": 3,
+      "incoming": 30,
+      "지속": 48
+    },
+    "count": 189
+  },
+  "logHash": "sha256:3ca325040d8405b53a1e8c978b5333ad",
+  "perChar": {
+    "말폰": {
+      "barrier": 0.0,
+      "damage": 558308.46,
+      "healing": 0.0
+    }
+  },
+  "perTurn": {
+    "10": {
+      "말폰": 78893.46
+    },
+    "3": {
+      "말폰": 48535.26
+    },
+    "4": {
+      "말폰": 66756.0
+    },
+    "5": {
+      "말폰": 66756.0
+    },
+    "6": {
+      "말폰": 72824.76
+    },
+    "7": {
+      "말폰": 72824.76
+    },
+    "8": {
+      "말폰": 72824.76
+    },
+    "9": {
+      "말폰": 78893.46
+    }
+  },
+  "purpose": "단독 전투 (캐릭터별 회귀 격리)",
+  "schema": 1,
+  "total": 558308.46,
+  "unapplied": {}
+}

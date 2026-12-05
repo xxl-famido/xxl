@@ -2,6 +2,69 @@
  "_comment": "패치 히스토리. 최신이 위. 원문은 tools/redesign/patch_notes_src/*.json, build_patch_notes.py 로 생성 — 이 파일을 직접 고치지 말 것. 버전 규칙: 동료 추가 = 메이저 x.y(펼침·히어로), 그 사이 = 패치 x.y.z(접힘, 최신이면 펼침). cat: new|balance|fix|qol. text/details[] 는 {kr,en,ja,zh,zhs}. items[].chars = 인라인 얼굴.",
  "releases": [
   {
+   "version": "2.5",
+   "date": "2026-12-05",
+   "highlight": true,
+   "char": 10447,
+   "charName": {
+    "kr": "말폰",
+    "en": "Malphon",
+    "ja": "マルフォン",
+    "zh": "麥峯",
+    "zhs": "麦峯"
+   },
+   "skill": true,
+   "title": {
+    "kr": "신규 동료 ‘말폰’ 추가",
+    "en": "New companion ‘Malphon’",
+    "ja": "新しい仲間「マルフォン」を追加",
+    "zh": "新增夥伴「麥峯」",
+    "zhs": "新增伙伴「麦峰」"
+   },
+   "items": [
+    {
+     "cat": "new",
+     "text": {
+      "kr": "신규 동료 ‘말폰’이 추가되었습니다. 보통 공격과 필살기로 아군 전체의 주는 지속 데미지를 올리고, 3턴마다 적 전체의 받는 지속 데미지를 쌓으며, 모아 둔 ‘피사체 선정’·‘초점 맞추기’를 필살기 때 아군 전체의 주는 데미지·ATK 증가로 바꾸는 나무속성 보조입니다.",
+      "en": "Added new companion ‘Malphon’ — a Wood-element Support who raises the whole team's DoT damage dealt with Basic Attacks and the EX Skill, stacks DoT damage taken on all enemies every 3 turns, and turns collected ‘Framing’ and ‘Focus’ into damage dealt and ATK increases for the whole team on each EX Skill.",
+      "ja": "新しい仲間「マルフォン」を追加しました。通常攻撃と必殺技で味方全体の与える継続ダメージを上げ、3ターンごとに敵全体の受ける継続ダメージを重ね、貯めた「構図決め」「ピントを合わせる」を必殺技の時に味方全体の与ダメージ・ATK増加に変える木属性の支援です。",
+      "zh": "新增夥伴「麥峯」。以普通攻擊與必殺技提升我方全體造成的持續傷害，每 3 回合為敵方全體疊加受到持續傷害，並在必殺時把累積的「取景」「對焦」轉為我方全體造成傷害與攻擊力增加的木屬性輔助。",
+      "zhs": "新增伙伴「麦峰」。以普通攻击与必杀技提升我方全体造成的持续伤害，每 3 回合为敌方全体叠加受到持续伤害，并在必杀时把累积的「取景」「对焦」转为我方全体造成伤害与攻击力增加的木属性辅助。"
+     },
+     "details": [
+      {
+       "kr": "필살기 시 ‘피사체 선정’·‘초점 맞추기’ 중첩 수만큼 붙는 증가는, 같은 필살기의 두 효과 제거보다 먼저 센 중첩 수로 계산합니다.",
+       "en": "The increases gained per ‘Framing’ and ‘Focus’ stack on EX Skill use the stack count taken before the same EX Skill removes both effects.",
+       "ja": "必殺技の時に「構図決め」「ピントを合わせる」の層数分得る増加は、同じ必殺技で両方を解除する前に数えた層数で計算します。",
+       "zh": "必殺時依「取景」「對焦」層數獲得的增加，以同一次必殺技移除兩者之前的層數計算。",
+       "zhs": "必杀时依「取景」「对焦」层数获得的增加，以同一次必杀技移除两者之前的层数计算。"
+      },
+      {
+       "kr": "도장 패시브의 지속 데미지는 공격을 시작할 때의 중첩 수로 판정하므로, 3번째 중첩을 얻는 보통 공격 자신에서는 발동하지 않습니다. 두 줄의 지속 데미지는 따로 걸립니다.",
+       "en": "The Sigil Passive DoT checks the stack count at the start of the attack, so it does not trigger on the Basic Attack that gains the 3rd stack. The two DoT lines are applied separately.",
+       "ja": "符紋パッシブの継続ダメージは攻撃開始時の層数で判定するため、3層目を得る通常攻撃そのものでは誘発しません。2行の継続ダメージは別々にかかります。",
+       "zh": "符紋被動的持續傷害以攻擊開始時的層數判定，因此在獲得第 3 層的那次普通攻擊本身不會觸發。兩行持續傷害各自施加。",
+       "zhs": "符纹被动的持续伤害以攻击开始时的层数判定，因此在获得第 3 层的那次普通攻击本身不会触发。两行持续伤害各自施加。"
+      },
+      {
+       "kr": "‘파노라마 노출’의 추가 데미지는 피해를 준 공격에서만, 공격 1회에 목표물 1명 기준으로 발동합니다. 말폰의 보통 공격·필살기는 피해가 없어 말폰 자신에게서는 발동하지 않습니다.",
+       "en": "Full Exposure's extra damage triggers only on attacks that deal damage, once per attack against one target. Malphon's own Basic Attack and EX Skill deal no damage, so it does not trigger for Malphon.",
+       "ja": "「パノラマ撮影」の追加ダメージは、ダメージを与えた攻撃でのみ、攻撃1回につき対象1体を基準に誘発します。マルフォンの通常攻撃・必殺技はダメージがないため、マルフォン自身では誘発しません。",
+       "zh": "「全景曝光」的追加傷害只在造成傷害的攻擊中觸發，每次攻擊以 1 個目標計算。麥峯的普通攻擊・必殺技沒有傷害，因此麥峯本身不會觸發。",
+       "zhs": "「全景曝光」的追加伤害只在造成伤害的攻击中触发，每次攻击以 1 个目标计算。麦峰的普通攻击・必杀技没有伤害，因此麦峰本身不会触发。"
+      },
+      {
+       "kr": "주는 지속 데미지 증가도 지속 데미지를 거는 순간의 값으로 고정됩니다.",
+       "en": "DoT damage dealt increases are also fixed at the moment the DoT is applied.",
+       "ja": "与える継続ダメージの増加も、継続ダメージをかけた瞬間の値で固定されます。",
+       "zh": "造成持續傷害的增加同樣以施加持續傷害當下的數值固定。",
+       "zhs": "造成持续伤害的增加同样以施加持续伤害当下的数值固定。"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "version": "2.4.2",
    "date": "2026-11-23",
    "highlight": false,

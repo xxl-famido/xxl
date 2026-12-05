@@ -71,3 +71,17 @@ for (const lang of ['en', 'ja', 'zh']) {
     }
   });
 }
+
+// 말폰(10447): 피사체 선정·초점 맞추기 스택명(게임 원문 번역) — 'Focus' 는 코드XY 비축과 같은 영문이라 한국어 키가 둘이다.
+const MALPHON_LINES = ['자신 피사체 선정 +1중첩', '자신 초점 맞추기 +1중첩', '자신 피사체 선정·초점 맞추기 제거',
+  '적 전체 받는 지속딜 +10%', '아군 전체 지속딜 증가 +8% 3턴'];
+for (const lang of ['en', 'ja', 'zh']) {
+  test(`말폰 스택 줄 조각 → ${lang} 한글 잔여 없음`, async () => {
+    const i18n = createI18n({ lang, dicts, storage: null, dev: false });
+    await i18n.ready;
+    for (const s of MALPHON_LINES) {
+      const out = i18n.translateEngine(s);
+      assert.ok(!HANGUL.test(out), `${lang}: '${s}' → '${out}'`);
+    }
+  });
+}

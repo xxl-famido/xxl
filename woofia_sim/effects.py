@@ -103,6 +103,7 @@ class Effect:
     per_turn: bool = False                     # 트리거 본문에 "(only once per turn)" — 구독이 턴당 1회만 발동(코드XY 파2 행동 +1·CD −1)
     big_hit_pct: float = 0.0                   # STAT_DMG_TAKEN_BIG 의 문턱(자신 최대 HP %) — 이 값보다 큰 피격에만 적용
     barrier_self_amp: bool = False             # 이 '받는 배리어+X%' 버프가 새로 붙는 순간 자기 보유 배리어 소급증폭 (오렘 파1 eff6002 "granted by self")
+    need_hit: bool = False                     # 트리거: 이번 행동 본문이 목표물에 실제로 피해를 줬을 때만("target(s) hit" — 말폰 파5)
 
     @property
     def parsed(self) -> bool:
@@ -204,6 +205,12 @@ ALL_ACTED_AS_GRANT = {"Supplication"}
 
 # 최유희 공포의 바람 속격: 평타가 중독(DoT) 보유 대상 적중 시 추가딜 (target 게이트 = Poisoned)
 _POISON_HIT = re.compile(rf"^If Basic Attack target\(s\) is/are Poisoned \(DoT\), there is a(?:\(n\))? {_NUM}% chance to trigger: (.+)$")
+# "On attack, if target(s) hit is/are Poisoned (DoT), trigger: X" — 공격(보통 공격·필살기)이 **적중한** 목표물이 중독(DoT)
+# 보유일 때(말폰 파5, 아군 전체에 부여). 'hit' = 그 행동 본문이 목표물에 피해를 줬어야 한다(need_hit) — 피해 없는 행동은 적중 대상이 없다.
+# 엔진 처리(가정: 10447-P4-once-per-attack): 공격 1회에 목표물(맨 앞 적) 1명 기준 1번 — 적중한 중독 대상마다 따로 터지지 않는다.
+_POISON_HIT_ON = re.compile(rf"^On (attack|Basic Attack|EX Skill), if target\(s\) hit (?:is/are|is|are) Poisoned \(DoT\), "
+                            rf"(?:there is a(?:\(n\))? {_NUM}% chance to )?(?:trigger: )?(.+)$")
+_POISON_HIT_EVENT = {"attack": "on_attack", "Basic Attack": "on_basic_attack", "EX Skill": "on_ex"}
 # 최유희 독설 반격: 방어 후 평타 피격 시 확률 도트 (1턴 무장 = 방어마다 1회)
 _DEFEND_COUNTER = re.compile(rf"^When taking a Basic Attack, there is a(?:\(n\))? {_NUM}% chance to (.+?), for {_NUM} turn\(s\)\.?$")
 
@@ -221,7 +228,8 @@ def _apply_hp_gate(eff: "Effect", op: str, val: float) -> None:
 
 # stack-gated condition, e.g. "When (own) Strategic Insight ≧ 3 stack(s), on attack, trigger: ..."
 # Captures the optional inner event so the gate fires on that event (not just once). "own" optional.
-_GATE = re.compile(rf"^When (?:own )?(.+?) (?:≧|=) {_NUM} {_STK}[,:]\s*(on attack|on Basic Attack|on EX Skill|[Ww]hen attacked|[Ww]hen defending|[Ww]hen taking an action)?,?\s*(?:there is a(?:\(n\))? {_NUM}% chance to )?(?:trigger: )?(.+)$")
+# 수 뒤 'stack(s)' 는 생략될 수 있다("When own Framing ≧ 3, on attack, …" — 말폰 도장 패시브).
+_GATE = re.compile(rf"^When (?:own )?(.+?) (?:≧|=) {_NUM}(?: {_STK})?[,:]\s*(on attack|on Basic Attack|on EX Skill|[Ww]hen attacked|[Ww]hen defending|[Ww]hen taking an action)?,?\s*(?:there is a(?:\(n\))? {_NUM}% chance to )?(?:trigger: )?(.+)$")
 
 # gate on the attack TARGET's stack, e.g. "When locked target's Judgment = 1 stack(s), on EX Skill, trigger: ..."
 _TGATE = re.compile(rf"^When (?:locked target's|target's|target) (.+?) (?:≧|=) {_NUM} {_STK},\s*(on attack|on Basic Attack|on EX Skill|[Ww]hen attacked|[Ww]hen defending|[Ww]hen taking an action)?,?\s*(?:trigger: )?(.+)$")
@@ -413,9 +421,18 @@ def _b_dmg_taken_flat(m):
                   stack_name=_stk(m.group(1) or "Vulnerable"))
 
 
-@_leaf(rf"^Own DoT damage dealt \+{_NUM}%(?: for {_NUM} {_TRN})?(?:, up to {_NUM} {_STK})?\.?$")
+@_leaf(rf"^(Own|All of own Buddies') DoT damage dealt \+{_NUM}%(?: for {_NUM} {_TRN})?(?:, up to {_NUM} {_STK})?\.?$")
 def _b_dot_dealt(m):                          # 지속(도트) 데미지 전용 주는증가 — 일반 타격엔 무효
-    return Effect(BUFF, m.group(0), target="self", stat=STAT_DOT_DEALT,
+    # "All of own Buddies' …" = 아군 전체(자신 포함)에게 같은 시전자측 채널(부여 시점에 DoT 스냅샷이 읽는다)
+    return Effect(BUFF, m.group(0), target="self" if m.group(1) == "Own" else "allies",
+                  stat=STAT_DOT_DEALT, magnitude=_f(m.group(2)), duration=_opt_dur(m, 3),
+                  max_stacks=int(m.group(4)) if m.group(4) else 1)
+
+
+@_leaf(rf"^All enemies' DoT damage taken \+{_NUM}%(?: for {_NUM} {_TRN})?(?:, up to {_NUM} {_STK})?\.?$")
+def _b_all_enemy_dot_taken(m):                # 적 전체 받는 지속 데미지 증가 — DoT 틱에만(대상측, 틱 시점 값)
+    # 지속 표기가 없으면 영구(-1). "최대 N중첩" = 같은 줄 재부여마다 1중첩씩 N까지.
+    return Effect(DEBUFF, m.group(0), target="all_enemies", stat=STAT_DOT_TAKEN,
                   magnitude=_f(m.group(1)), duration=_opt_dur(m, 2),
                   max_stacks=int(m.group(3)) if m.group(3) else 1)
 
@@ -675,12 +692,14 @@ def _b_self_dmg_taken(m):
                   magnitude=-_f(m.group(1)), duration=int(m.group(2)))
 
 
-@_leaf(rf"^(All of own (?:(?:Fighter|Vandal|Support|Healer|Tank|Fire|Water|Wood|Light|Dark) )?Buddies|Adjacent Buddies)' ATK \+{_NUM}%(?: of own base ATK)?(?: for {_NUM} {_TRN})?\.?$")
+@_leaf(rf"^(All of own (?:(?:Fighter|Vandal|Support|Healer|Tank|Fire|Water|Wood|Light|Dark) )?Buddies|Adjacent Buddies)' ATK \+{_NUM}%(?: of own base ATK)?(?: for {_NUM} {_TRN})?(?:, up to {_NUM} {_STK})?\.?$")
 def _b_team_atk(m):
     of_base = "of own base ATK" in m.group(0)   # 욱영 추적신호: 인접 동료 ATK += (욱영 기초ATK의 N%)
+    # ", up to N stack(s)" = 같은 줄 재부여(중첩 수만큼 반복 등)가 N중첩까지 쌓인다
     return Effect(BUFF, m.group(0), target=_target(m.group(1)),
                   stat=STAT_BASE_ATK if of_base else STAT_ATK, of_base_atk=of_base,
-                  magnitude=_f(m.group(2)), duration=_opt_dur(m, 3))
+                  magnitude=_f(m.group(2)), duration=_opt_dur(m, 3),
+                  max_stacks=int(m.group(4)) if m.group(4) else 1)
 
 
 @_leaf(rf"^All of own ((?:(?:Fighter|Vandal|Support|Healer|Tank|Fire|Water|Wood|Light|Dark) )?Buddies)' Max\. HP \+{_NUM}%(?: for {_NUM} {_TRN})?\.?$")
@@ -1257,6 +1276,13 @@ def parse_line(line: str) -> Effect:
         if any(s.parsed for s in subs):
             return Effect(TRIGGER, line, condition="on_basic_attack", chance=_f(pm.group(1)),
                           target_stack="Poisoned", target_count=1, sub_effects=subs)
+    phm = _POISON_HIT_ON.match(line)          # 말폰 파5: 공격이 적중한 목표물이 중독(DoT) 보유 시
+    if phm:
+        subs = [parse_line(c) for c in _split_clauses(phm.group(3))]
+        if any(s.parsed for s in subs):
+            return Effect(TRIGGER, line, condition=_POISON_HIT_EVENT[phm.group(1)],
+                          chance=_f(phm.group(2)) if phm.group(2) else 100.0,
+                          target_stack="Poisoned", target_count=1, need_hit=True, sub_effects=subs)
     dcm = _DEFEND_COUNTER.match(line)         # 최유희: 평타 피격 시 확률 도트 (방어마다 1회 무장)
     if dcm:
         body = dcm.group(2)

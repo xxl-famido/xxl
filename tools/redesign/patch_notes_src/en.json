@@ -1,5 +1,19 @@
 {
  "_comment": "English translation of kr.json (tidied patch notes). Same versions, same items order/count, one details line per Korean line. Terms follow dashboard_v2/i18n/en.json.",
+ "2.5": {
+  "title": "New companion ‘Malphon’",
+  "items": [
+   {
+    "text": "Added new companion ‘Malphon’ — a Wood-element Support who raises the whole team's DoT damage dealt with Basic Attacks and the EX Skill, stacks DoT damage taken on all enemies every 3 turns, and turns collected ‘Framing’ and ‘Focus’ into damage dealt and ATK increases for the whole team on each EX Skill.",
+    "details": [
+     "The increases gained per ‘Framing’ and ‘Focus’ stack on EX Skill use the stack count taken before the same EX Skill removes both effects.",
+     "The Sigil Passive DoT checks the stack count at the start of the attack, so it does not trigger on the Basic Attack that gains the 3rd stack. The two DoT lines are applied separately.",
+     "Full Exposure's extra damage triggers only on attacks that deal damage, once per attack against one target. Malphon's own Basic Attack and EX Skill deal no damage, so it does not trigger for Malphon.",
+     "DoT damage dealt increases are also fixed at the moment the DoT is applied."
+    ]
+   }
+  ]
+ },
  "2.4.2": {
   "title": "‘Upon receiving healing’ and healing over time fix",
   "items": [

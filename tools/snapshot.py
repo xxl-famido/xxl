@@ -212,6 +212,14 @@ def _team_combos() -> list[Combo]:
             turns=10, dummies=1, enemy_hits=3, incoming_hp_pct=15,
         ),
         Combo(
+            name="team_malphon_dot",
+            purpose="말폰 — 아군 전체 주는 지속 데미지(보통 공격 2중첩 + 필살 줄 합산, DoT 부여 시점 값)·3턴마다 적 받는 지속 데미지(영구 3중첩)·"
+                    "필살기 시 중첩 수만큼 주는 데미지/ATK(제거 전 수)·도장 3중첩 공격 시 적 전체 DoT 두 줄·아군 각자 중독 대상 적중 시 30% 발동",
+            specs=(CharSpec(10447, position=1), CharSpec(10436, position=2), CharSpec(10303, position=3),
+                   CharSpec(10416, position=4)),
+            turns=10, dummies=2,
+        ),
+        Combo(
             name="team_barrier_channels",
             purpose="배리어 액션 채널(CHG-1)·오렘 소급 증폭(CHG-4)·다라완 배리어 비례 반격·조롱",
             specs=(CharSpec(10419, position=1), CharSpec(10414, position=2),
