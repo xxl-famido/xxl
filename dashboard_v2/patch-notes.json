@@ -2,6 +2,62 @@
  "_comment": "패치 히스토리. 최신이 위. 원문은 tools/redesign/patch_notes_src/*.json, build_patch_notes.py 로 생성 — 이 파일을 직접 고치지 말 것. 버전 규칙: 동료 추가 = 메이저 x.y(펼침·히어로), 그 사이 = 패치 x.y.z(접힘, 최신이면 펼침). cat: new|balance|fix|qol. text/details[] 는 {kr,en,ja,zh,zhs}. items[].chars = 인라인 얼굴.",
  "releases": [
   {
+   "version": "2.6",
+   "date": "2026-12-16",
+   "highlight": true,
+   "char": 10449,
+   "charName": {
+    "kr": "와그",
+    "en": "Walker",
+    "ja": "ウォーカー",
+    "zh": "華格",
+    "zhs": "华格"
+   },
+   "skill": true,
+   "title": {
+    "kr": "신규 동료 ‘와그’ 추가",
+    "en": "New companion ‘Walker’",
+    "ja": "新しい仲間「ウォーカー」を追加",
+    "zh": "新增夥伴「華格」",
+    "zhs": "新增伙伴「华格」"
+   },
+   "items": [
+    {
+     "cat": "new",
+     "text": {
+      "kr": "신규 동료 ‘와그’가 추가되었습니다. 보통 공격으로 아군 전체의 ATK를 올리고, 다른 아군이 공격받거나 자신이 방어할 때 모은 ‘우편’을 필살기 때 ‘소포’로 바꿔, 다음에 공격하는 아군이 소포 수만큼 추가 데미지를 주게 하는 나무속성 전사입니다.",
+      "en": "Added new companion ‘Walker’ — a Wood-element Fighter who raises the whole team's ATK with Basic Attacks, collects ‘Letter’ when other allies are attacked or when defending, and turns it into ‘Package’ on each EX Skill so that the next ally to attack deals extra damage once per Package.",
+      "ja": "新しい仲間「ウォーカー」を追加しました。通常攻撃で味方全体のATKを上げ、ほかの味方が攻撃を受けた時や自分が防御した時に貯めた「手紙」を必殺技の時に「小包」に変え、次に攻撃する味方が小包の層数分の追加ダメージを与えるようにする木属性のアタッカーです。",
+      "zh": "新增夥伴「華格」。以普通攻擊提升我方全體的攻擊力，並在必殺時把其他夥伴受到攻擊或自身防禦時累積的「信件」轉為「包裹」，讓下一位攻擊的夥伴依包裹層數造成追加傷害的木屬性戰士。",
+      "zhs": "新增伙伴「华格」。以普通攻击提升我方全体的攻击力，并在必杀时把其他伙伴受到攻击或自身防御时累积的「信件」转为「包裹」，让下一位攻击的伙伴依包裹层数造成追加伤害的木属性战士。"
+     },
+     "details": [
+      {
+       "kr": "‘우편’은 와그를 제외한 아군이 적에게 공격받을 때마다 맞은 아군마다 1중첩씩 쌓이고, 필살기를 시작할 때의 중첩 수만큼 ‘소포’가 됩니다.",
+       "en": "‘Letter’ gains 1 stack each time an ally other than Walker is attacked by an enemy (per ally hit), and becomes the same number of ‘Package’ stacks at the start of the EX Skill.",
+       "ja": "「手紙」はウォーカー以外の味方が敵から攻撃を受けるたびに、攻撃を受けた味方ごとに1層ずつ貯まり、必殺技を始めた時の層数分の「小包」になります。",
+       "zh": "「信件」在華格以外的夥伴每次受到敵人攻擊時，依受擊夥伴各累積 1 層，並在必殺技開始時依當下層數轉為「包裹」。",
+       "zhs": "「信件」在华格以外的伙伴每次受到敌人攻击时，依受击伙伴各累积 1 层，并在必杀技开始时依当下层数转为「包裹」。"
+      },
+      {
+       "kr": "‘소포’의 추가 데미지는 와그의 필살기 뒤 처음 공격한 다른 아군 한 명이 자신의 ATK로 소포 수만큼 발동하고, 그 뒤 소포는 모두 사라집니다. 와그 자신의 공격은 소포를 쓰지 않습니다.",
+       "en": "The ‘Package’ extra damage is triggered by the first other ally to attack after Walker's EX Skill, once per Package and based on that ally's ATK, and then all Packages are removed. Walker's own attacks do not use Packages.",
+       "ja": "「小包」の追加ダメージは、ウォーカーの必殺技の後に最初に攻撃したほかの味方1人が自分のATKで小包の層数分誘発し、その後小包はすべて消えます。ウォーカー自身の攻撃は小包を使いません。",
+       "zh": "「包裹」的追加傷害由華格必殺技後第一位攻擊的其他夥伴以自身攻擊力依包裹層數觸發，之後包裹全部移除。華格自身的攻擊不會使用包裹。",
+       "zhs": "「包裹」的追加伤害由华格必杀技后第一位攻击的其他伙伴以自身攻击力依包裹层数触发，之后包裹全部移除。华格自身的攻击不会使用包裹。"
+      },
+      {
+       "kr": "소포 추가 데미지에는 공격한 아군의 발동 스킬 효과(와그의 ‘아군 전체 발동 스킬 효과 15%’ 포함)가 적용되고, 데미지는 그 아군의 몫으로 집계합니다.",
+       "en": "The Package extra damage uses the attacking ally's Triggered Skill effect (including Walker's ‘All of own Buddies' Triggered Skill effect +15%’) and counts toward that ally's damage.",
+       "ja": "小包の追加ダメージには攻撃した味方の誘発スキル効果（ウォーカーの「味方全体の誘発スキル効果15%」を含む）が適用され、ダメージはその味方の分として集計します。",
+       "zh": "包裹追加傷害套用攻擊夥伴的觸發技效果（包含華格的「我方全體觸發技效果 15%」），傷害計入該夥伴。",
+       "zhs": "包裹追加伤害套用攻击伙伴的触发技效果（包含华格的「我方全体触发技效果 15%」），伤害计入该伙伴。"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "version": "2.5",
    "date": "2026-12-05",
    "highlight": true,
