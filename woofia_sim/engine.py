@@ -1901,6 +1901,11 @@ def _repeat_count(sub: "Subscription", state: BattleState, caster: "Unit | None"
     rs = sub.repeat_stack or ""
     if rs.startswith("own:"):
         return caster.stacks.get(rs[4:], 0) if caster is not None else 0
+    if rs.startswith("team:"):
+        # 'team:X' = 발동 유닛 쪽 팀 전체의 X 중첩 합(와그 파2 — 아군이 공격 시 팀의 【소포】 수만큼). 해석 10449-P1-team-count
+        if caster is None:
+            return 0
+        return sum(u.stacks.get(rs[5:], 0) for u in state.team(caster))
     return sum(u.stacks.get(rs, 0) for u in state.enemies)
 
 

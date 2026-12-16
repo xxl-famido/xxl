@@ -844,5 +844,20 @@
   "name_cn": "麥峯",
   "name_sc": "麦峯",
   "name_ja": "マルフォン"
+ },
+ "10449": {
+  "id": 10449,
+  "name_en": "Walker",
+  "name_kr": "와그",
+  "feature": "",
+  "rarity": 4,
+  "class": 1,
+  "element": 3,
+  "baseATK": 553,
+  "baseHP": 2256,
+  "hasRune": true,
+  "name_cn": "華格",
+  "name_sc": "华格",
+  "name_ja": "ウォーカー"
  }
 }

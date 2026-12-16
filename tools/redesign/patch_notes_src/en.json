@@ -1,5 +1,18 @@
 {
  "_comment": "English translation of kr.json (tidied patch notes). Same versions, same items order/count, one details line per Korean line. Terms follow dashboard_v2/i18n/en.json.",
+ "2.6": {
+  "title": "New companion ‘Walker’",
+  "items": [
+   {
+    "text": "Added new companion ‘Walker’ — a Wood-element Fighter who raises the whole team's ATK with Basic Attacks, collects ‘Letter’ when other allies are attacked or when defending, and turns it into ‘Package’ on each EX Skill so that the next ally to attack deals extra damage once per Package.",
+    "details": [
+     "‘Letter’ gains 1 stack each time an ally other than Walker is attacked by an enemy (per ally hit), and becomes the same number of ‘Package’ stacks at the start of the EX Skill.",
+     "The ‘Package’ extra damage is triggered by the first other ally to attack after Walker's EX Skill, once per Package and based on that ally's ATK, and then all Packages are removed. Walker's own attacks do not use Packages.",
+     "The Package extra damage uses the attacking ally's Triggered Skill effect (including Walker's ‘All of own Buddies' Triggered Skill effect +15%’) and counts toward that ally's damage."
+    ]
+   }
+  ]
+ },
  "2.5": {
   "title": "New companion ‘Malphon’",
   "items": [

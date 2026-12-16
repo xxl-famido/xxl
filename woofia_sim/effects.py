@@ -284,6 +284,12 @@ _ADDED_EVENT_ACTION = {"on EX Skill": "ex", "on Basic Attack": "basic"}
 # 원본 트리 = Y≧1·≧2·≧3 게이트마다 510(필살기 판정) 피해 1회 → 그 행동의 추가 효과 피해를 Y 중첩 수만큼(행동 시점 수).
 _ON_ACT_REP_OWN = re.compile(r"^On (EX Skill|Basic Attack), ([Dd]eal damage .+?) the same number of times as own stack\(s\) of ([^:]+?)\.?$")
 
+# "On attack, trigger the same number of times as own team's stack(s) of X: <body>" — 아군 팀이 가진 X 중첩 합만큼 <body>.
+# 이벤트 트리거에 반복을 직접 실어(repeat_stack 'team:') 공격 발동 피해가 _fire_attack 1패스(다른 발동 피해와 같은 차례)에서
+# 그 공격 시점의 중첩 수로 처리된다. 해석 10449-P1-team-count.
+_ON_EVT_REP_TEAM = re.compile(r"^On (attack|Basic Attack|EX Skill), trigger the same number of times as own team's stack\(s\) of (.+?): (.+)$")
+_REP_TEAM_EVENT = {"attack": "on_attack", "Basic Attack": "on_basic_attack", "EX Skill": "on_ex"}
+
 # "Grant all of own Buddies: <sub-effect>" — delegates a sub-effect to allies.
 _GRANT = re.compile(r"^(?:Grant all of own (?:Buddies|members)|Grant adjacent Buddies|Except self, all of own Buddies gain|For all of own Buddies)[,:]? ?(.+)$")
 
@@ -872,6 +878,21 @@ def _b_stack_remove(m):
                   stack_name=_stk(m.group(1)), magnitude=-9999.0)
 
 
+# "Remove X from <Name>." — 부여받은 아군의 트리거가 부여자(이름) 쪽 중첩을 지운다(와그 파2 '와그의 【소포】 제거').
+# 이름 대상은 _target 이 grantor 로 푼다. 위 self/target 문형이 먼저 매칭된다.
+@_leaf(r"^[Rr]emove (.+?) from ([A-Z][A-Za-z.]*(?: [A-Z][A-Za-z.]*)*)\.?$")
+def _b_stack_remove_named(m):
+    return Effect(STACK, m.group(0), target=_target(m.group(2)),
+                  stack_name=_stk(m.group(1)), magnitude=-9999.0)
+
+
+# "X: Up to N stacks." — 스택 정의 줄(상한만, 지속 없음). 와그 【우편】·【소포】 최대 12중첩.
+@_leaf(rf"^([A-Z][\w' -]*?): Up to {_NUM} {_STK}\.?$")
+def _b_stack_cap_line(m):
+    return Effect(STACK, m.group(0), target="self", stack_name=_stk(m.group(1)), magnitude=0.0,
+                  max_stacks=int(_f(m.group(2))), condition=f"stack_cap:{_stk(m.group(1))}")
+
+
 @_leaf(rf"^(.+?) lasts for {_NUM} turns?, up to {_NUM} stacks?\.?$")
 def _b_stack_def(m):
     # stack lifetime/cap definition (no buff): just fixes the cap so build-up isn't clamped
@@ -1297,6 +1318,12 @@ def parse_line(line: str) -> Effect:
         inner = parse_line(body[:1].upper() + body[1:])
         if inner.parsed:
             return Effect(TRIGGER, line, condition=f"enemy_gate:{op}:{ecm.group(2)}", sub_effects=[inner])
+    ttm = _ON_EVT_REP_TEAM.match(line)
+    if ttm:
+        subs = [parse_line(c) for c in _split_clauses(ttm.group(3))]
+        if any(s.parsed for s in subs):
+            return Effect(TRIGGER, line, condition=_REP_TEAM_EVENT[ttm.group(1)],
+                          repeat_stack=f"team:{_stk(ttm.group(2))}", sub_effects=subs)
     erm = _ON_ACT_REP_OWN.match(line)
     if erm:
         inner = parse_line(erm.group(2)[:1].upper() + erm.group(2)[1:] + ".")

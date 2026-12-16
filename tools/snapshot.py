@@ -220,6 +220,15 @@ def _team_combos() -> list[Combo]:
             turns=10, dummies=2,
         ),
         Combo(
+            name="team_walker_mail",
+            purpose="와그 — 다른 아군 피격마다 우편 +1(최대 12)·필살기 시 우편 수만큼 소포(우편 제거)·"
+                    "필살 뒤 처음 공격한 다른 아군이 소포 수만큼 자기 ATK 10% 발동(자기 발동 스킬 효과) 후 소포 제거·"
+                    "아군 전체 발동 스킬 효과 +15%·이태호 두 번째 공격은 소포 없음",
+            specs=(CharSpec(10449, position=1), CharSpec(10416, position=2), CharSpec(10423, position=3),
+                   CharSpec(10418, position=4)),
+            turns=10, dummies=1,
+        ),
+        Combo(
             name="team_barrier_channels",
             purpose="배리어 액션 채널(CHG-1)·오렘 소급 증폭(CHG-4)·다라완 배리어 비례 반격·조롱",
             specs=(CharSpec(10419, position=1), CharSpec(10414, position=2),

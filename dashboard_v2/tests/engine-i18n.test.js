@@ -85,3 +85,16 @@ for (const lang of ['en', 'ja', 'zh']) {
     }
   });
 }
+
+// 와그(10449): 우편·소포 스택명(게임 원문 번역) — 방어·필살기·다른 아군 공격 시 로그 줄이 en/ja/zh 에서 한글 없이 옮겨진다.
+const WALKER_LINES = ['자신 우편 +3중첩', '자신 소포 +1중첩', '자신 우편 제거', '자신 소포 제거'];
+for (const lang of ['en', 'ja', 'zh']) {
+  test(`와그 스택 줄 조각 → ${lang} 한글 잔여 없음`, async () => {
+    const i18n = createI18n({ lang, dicts, storage: null, dev: false });
+    await i18n.ready;
+    for (const s of WALKER_LINES) {
+      const out = i18n.translateEngine(s);
+      assert.ok(!HANGUL.test(out), `${lang}: '${s}' → '${out}'`);
+    }
+  });
+}

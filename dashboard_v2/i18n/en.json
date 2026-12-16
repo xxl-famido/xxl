@@ -463,6 +463,8 @@
  "frag.aegis": "Aegis",
  "frag.framing": "Framing",
  "frag.focusMalphon": "Focus",
+ "frag.letterWalker": "Letter",
+ "frag.packageWalker": "Package",
  "frag.otherAllies": "all allies except self",
  "frag.cdImmuneVoid": "nullified by CD change immunity",
  "frag.cdImmune": "CD change immunity",
