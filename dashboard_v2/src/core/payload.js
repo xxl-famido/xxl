@@ -6,7 +6,7 @@
  * 입력은 스토어 state(또는 같은 모양의 객체)다. DOM을 읽지 않는다.
  */
 import { specPayload } from './spec.js';
-import { padPlan, taehoFedTurns, ultOf, ultIsDefault, syncPayloadOf, ALTAR_FLOORS, ENV0, makeEnv, effectiveTeam, lockedWithin, isFullyLocked } from './plan.js';
+import { padPlan, taehoFedTurns, ultOf, ultIsDefault, syncPayloadOf, ALTAR_FLOORS, ALTAR_SEASON_LEGACY, altarSeasonOf, altarFloorIds, ENV0, makeEnv, effectiveTeam, lockedWithin, isFullyLocked } from './plan.js';
 
 export { specPayload, syncPayloadOf };
 
@@ -44,15 +44,21 @@ export function slotPayload(s, pos, roster, turns, adv, env = ENV0) {
   };
 }
 
-/** 제단: OFF면 null, ON이면 { on:true, floors:{1:{on, off:[id…]}} }. altar = state.altar. */
+/**
+ * 제단: OFF면 null, ON이면 { on:true, [season,] floors:{1:{on, off:[id…]}} }. altar = state.altar.
+ * season 은 시즌 1 이 아닐 때만 싣는다(없으면 시즌 1 — 엔진·옛 기록·공유 코드와 같은 규칙, 시즌 1 페이로드는 예전과 바이트 동일).
+ * off 는 그 시즌 그 층의 제단만(state 의 off 에는 다른 시즌 선택도 함께 남아 있다 — 엔진도 다른 시즌 id 는 무시).
+ */
 export function altarPayload(altar) {
   if (!altar || !altar.on) return null;
+  const season = altarSeasonOf(altar);
   const floors = {};
   ALTAR_FLOORS.forEach((f) => {
     const c = (altar.floors && altar.floors[f]) || { on: true, off: {} };
-    floors[f] = { on: c.on !== false, off: Object.keys(c.off || {}).map(Number).filter((n) => n > 0).sort((a, b) => a - b) };
+    const { star, moon } = altarFloorIds(season, f), mine = new Set([...star, ...moon]);
+    floors[f] = { on: c.on !== false, off: Object.keys(c.off || {}).map(Number).filter((n) => mine.has(n) && c.off[n]).sort((a, b) => a - b) };
   });
-  return { on: true, floors };
+  return season === ALTAR_SEASON_LEGACY ? { on: true, floors } : { on: true, season, floors };
 }
 
 export const tdmgClamp = (v) => Math.max(0, Math.min(99, Math.round(+v || 0)));

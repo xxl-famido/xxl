@@ -3,6 +3,7 @@
 절대 데미지값이 아니라 '채널·부호·누적·격리'만 본다(캐릭터 수치가 바뀌어도 유효).
 적용 규칙(사용자 확정 2026-09-22): 층 누적(3층 = 1·2·3층 전부) · 같은 효과 중복 합산 ·
 별 = 체크(부숨)하면 미적용, 달 = 체크(열음)하면 적용.
+시즌: cfg.season 없음 = 시즌 1(옛 기록 재현), 새 화면 = 시즌 2(맵 121~123, 별 423~434 · 달 1023~1034).
 """
 from __future__ import annotations
 
@@ -12,17 +13,26 @@ from pathlib import Path
 import pytest
 
 from woofia_sim.altar import (
-    FLOORS, LABEL_KR, MAX_CD_PLUS, MOON_IDS, STAR_IDS, altar_effects, resolve_altars, summarize,
+    CURRENT_SEASON, FLOORS, LABEL_KR, LEGACY_SEASON, MAX_CD_PLUS, MOON_IDS, SEASON_FLOORS, STAR_IDS,
+    TRIGGER_CLASS, altar_effects, altar_season, resolve_altars, summarize,
 )
 from woofia_sim.effects import (
-    STAT_ATK, STAT_BAR_RECV, STAT_DMG_DEALT, STAT_DMG_TAKEN, STAT_DMG_TAKEN_EX,
-    STAT_DOT_TAKEN, STAT_EX_EFFECT, STAT_HEAL_RECV, TRIGGER,
+    STAT_ATK, STAT_BAR_RECV, STAT_BASIC_DMG_DEALT, STAT_DMG_DEALT, STAT_DMG_TAKEN, STAT_DMG_TAKEN_EX,
+    STAT_DMG_TAKEN_TRIG, STAT_DOT_TAKEN, STAT_EX_EFFECT, STAT_HEAL_RECV, STAT_TRIGGERED_EFFECT, TRIGGER,
 )
 from woofia_sim.harness import CharSpec, run_team
 
 ROOT = Path(__file__).resolve().parents[1]
 FIGHTER, HEALER, SUPPORT = 10402, 10404, 10405   # 전사(수) · 치유(수) · 보조(목)
-ALL = sorted(STAR_IDS | MOON_IDS)
+TANK, WAG = 10438, 10449                          # 수호(다라완) · 보통 공격 발동 60%(와그)
+
+
+def _season_ids(season, kind=None):
+    return sorted(i for f in SEASON_FLOORS[season].values() for k in ("star", "moon") if kind in (None, k) for i in f[k])
+
+
+ALL = _season_ids(1)          # 시즌 1 전체(24)
+ALL2 = _season_ids(2)         # 시즌 2 전체(24)
 
 
 def _run(altar, team=None, **kw):
@@ -38,18 +48,25 @@ def _altar_buffs(unit, stat):
 
 # ── 데이터 정합 ─────────────────────────────────────────────────────────────
 
+def _floor_ids(floors):
+    return {f["floor"]: {"star": [a["id"] for a in f["star"]], "moon": [a["id"] for a in f["moon"]]} for f in floors}
+
+
 def test_floor_table_matches_dashboard_json():
-    """엔진 FLOORS 는 프런트 dashboard/altars.json 과 층별 Id가 정확히 같아야 한다."""
-    data = json.loads((ROOT / "dashboard" / "altars.json").read_text(encoding="utf-8"))
-    got = {f["floor"]: {"star": [a["id"] for a in f["star"]], "moon": [a["id"] for a in f["moon"]]}
-           for f in data["floors"]}
-    assert got == FLOORS
-    assert len(STAR_IDS) == 12 and len(MOON_IDS) == 12
+    """엔진 층 배치는 프런트 altars.json 과 층별 Id가 정확히 같아야 한다 — 구버전(dashboard/) = 시즌 1,
+    새 화면(dashboard_v2/) = 시즌별 전부."""
+    v1 = json.loads((ROOT / "dashboard" / "altars.json").read_text(encoding="utf-8"))
+    assert _floor_ids(v1["floors"]) == FLOORS == SEASON_FLOORS[1]
+    v2 = json.loads((ROOT / "dashboard_v2" / "altars.json").read_text(encoding="utf-8"))
+    assert v2["current"] == CURRENT_SEASON
+    assert {s["season"]: _floor_ids(s["floors"]) for s in v2["seasons"]} == SEASON_FLOORS
+    assert len(STAR_IDS) == 24 and len(MOON_IDS) == 24 and not (STAR_IDS & MOON_IDS)
+    assert len(ALL) == 24 and len(ALL2) == 24 and not set(ALL) & set(ALL2)   # 시즌끼리 Id 가 겹치지 않는다
     assert set(LABEL_KR) == STAR_IDS | MOON_IDS
 
 
 def test_every_altar_has_a_mapping():
-    for aid in ALL:
+    for aid in ALL + ALL2:
         effs = altar_effects(aid)
         if aid in MAX_CD_PLUS:
             assert effs == []                    # 킷 수준 처리
@@ -63,8 +80,10 @@ def test_every_altar_has_a_mapping():
 # ── resolve: 부호·층 누적·정규화 ───────────────────────────────────────────
 
 def test_resolve_default_all_checked_means_all_blessings_no_penalties():
-    """기본(전부 체크) = 별 전부 부숨(페널티 0) + 달 전부 열음(축복 12)."""
-    assert resolve_altars({"on": True}) == sorted(MOON_IDS)
+    """기본(전부 체크) = 별 전부 부숨(페널티 0) + 달 전부 열음(축복 12). season 없음 = 시즌 1."""
+    assert resolve_altars({"on": True}) == _season_ids(1, "moon")
+    assert resolve_altars({"on": True, "season": 2}) == _season_ids(2, "moon")
+    assert resolve_altars({"on": True, "season": "2"}) == _season_ids(2, "moon")
 
 
 def test_resolve_star_off_is_penalty_and_moon_off_is_removed():
@@ -84,7 +103,7 @@ def test_resolve_floor_cascade_prefix():
 def test_resolve_off_or_garbage_is_empty():
     assert resolve_altars(None) == []
     assert resolve_altars({"on": False}) == []
-    assert resolve_altars({"on": True, "floors": "nope"}) == sorted(MOON_IDS)
+    assert resolve_altars({"on": True, "floors": "nope"}) == _season_ids(1, "moon")
     assert resolve_altars({"on": True, "floors": {"1": {"off": ["x", None, "401"]}}}) .count(401) == 1
 
 
@@ -96,7 +115,31 @@ def test_resolve_accepts_localstorage_dict_off():
 
 def test_summarize_counts():
     s = summarize([401, 1011, 1019])
-    assert s == {"active": [401, 1011, 1019], "star": 1, "moon": 2, "floors": [1, 3]}
+    assert s == {"active": [401, 1011, 1019], "season": 1, "star": 1, "moon": 2, "floors": [1, 3]}
+    s2 = summarize([426, 1023, 1034])
+    assert s2 == {"active": [426, 1023, 1034], "season": 2, "star": 1, "moon": 2, "floors": [1, 2, 3]}
+    assert summarize([], 2)["season"] == 2
+
+
+# ── 시즌 ────────────────────────────────────────────────────────────────────
+
+def test_season_field_and_unknown_season():
+    """season 없음 = 시즌 1(옛 기록·공유 코드 재현) · 모르는 시즌/형식 = 제단 미적용."""
+    assert LEGACY_SEASON == 1 and CURRENT_SEASON == 2
+    assert altar_season({"on": True}) == 1
+    assert altar_season({"on": True, "season": 2}) == 2
+    assert altar_season({"on": True, "season": 9}) is None and altar_season({"season": "x"}) is None
+    assert resolve_altars({"on": True, "season": 9}) == []
+    assert resolve_altars({"on": True, "season": None}) == []
+
+
+def test_other_season_ids_in_off_are_ignored():
+    """화면은 두 시즌 선택을 한 off 맵에 함께 둔다(Id 가 안 겹침) — 엔진은 고른 시즌 Id 만 본다."""
+    floors = {"1": {"on": True, "off": [401, 1011, 423, 1023]}}
+    s1 = resolve_altars({"on": True, "season": 1, "floors": floors})
+    s2 = resolve_altars({"on": True, "season": 2, "floors": floors})
+    assert 401 in s1 and 1011 not in s1 and not set(s1) & set(ALL2)
+    assert 423 in s2 and 1023 not in s2 and not set(s2) & set(ALL)
 
 
 # ── 엔진 격리: 제단 없음 = 결과 불변 ───────────────────────────────────────
@@ -208,7 +251,7 @@ def test_1020_barrier_damage_registers_on_attack_only():
 
 
 def test_sim_api_contract_and_meta():
-    """run_sim: cfg.altar → meta.altar(별/달 수) · 미지정이면 None."""
+    """run_sim: cfg.altar → meta.altar(시즌·별/달 수) · 미지정이면 None. season 없는 cfg = 시즌 1."""
     import sim_api
     team = [{"id": FIGHTER, "position": 1, "skill": 10, "rune": True}]
     base = {"team": team, "turns": 4, "dummies": 1, "enemyHits": "0", "forceProc": True, "runs": 1, "noBand": True}
@@ -220,8 +263,11 @@ def test_sim_api_contract_and_meta():
     # 401 만 단독(달 전부 해제·2·3층 OFF) → 필살기 피격 -75% 가 실제로 걸려 총딜 감소
     only = sim_api.run_sim({**base, "altar": {"on": True, "floors": {
         "1": {"on": True, "off": [401, 1011, 1012, 1013]}, "2": {"on": False}, "3": {"on": False}}}})
-    assert only["meta"]["altar"] == {"active": [401], "star": 1, "moon": 0, "floors": [1], "groups": 0}
+    assert only["meta"]["altar"] == {"active": [401], "season": 1, "star": 1, "moon": 0, "floors": [1], "groups": 0}
     assert only["meta"]["total"] < off["meta"]["total"]
+    s2 = sim_api.run_sim({**base, "altar": {"on": True, "season": 2, "floors": {"1": {"on": True, "off": [423]}}}})
+    assert s2["meta"]["altar"]["season"] == 2 and s2["meta"]["altar"]["star"] == 1
+    assert s2["meta"]["altar"]["active"] == [423] + _season_ids(2, "moon")
 
 
 # ── 궁극기 사용 방식 · 궁 맞추기 ──────────────────────────────────────────
@@ -552,3 +598,79 @@ def test_cd_assist_probe_opens_timeline_cell():
     assert pr["plan"]["3"]["cdOk"] == [True] and pr["plan"]["3"]["seq"][0]["a"] == "궁"
     off = sim_api.plan_probe({**base, "team": [{"id": FIGHTER, "position": 1}]})
     assert off["plan"]["3"]["cdOk"] == [False]
+
+
+# ── 시즌 2 채널 배선 ───────────────────────────────────────────────────────
+
+def test_season2_all_land_on_expected_channels():
+    """시즌 2 전부(별 해제 = 페널티 12 · 달 점등 = 축복 12)의 채널·부호·직업 필터."""
+    res = _run(ALL2, team=[CharSpec(FIGHTER, position=1), CharSpec(HEALER, position=2),
+                          CharSpec(SUPPORT, position=3), CharSpec(TANK, position=4)])
+    st = res.state
+    fighter, healer, support, tank = st.allies
+    enemy = st.enemies[0]
+    # 별: 보스 측 (434 EX 한정 / 426 발동 한정 / 423~425·427·428 속성별 / 429 ATK / 432 주는뎀)
+    assert _altar_buffs(enemy, STAT_DMG_TAKEN_EX) == [-75]
+    assert _altar_buffs(enemy, STAT_DMG_TAKEN_TRIG) == [-75]
+    assert sorted((b.element, b.value) for b in enemy.buffs if b.stat == STAT_DMG_TAKEN and b.owner == 0) \
+        == [(1, -75), (2, -75), (3, -75), (4, -75), (5, -75)]
+    assert _altar_buffs(enemy, STAT_ATK) == [100]
+    assert _altar_buffs(enemy, STAT_DMG_DEALT) == [35]
+    for u in (fighter, healer, support, tank):
+        assert sorted(_altar_buffs(u, STAT_HEAL_RECV)) == [-75, 25]          # 430 / 1029
+        assert _altar_buffs(u, STAT_DMG_TAKEN) == [35]                       # 433
+        assert sorted(_altar_buffs(u, STAT_DOT_TAKEN)) == [-25, 50]          # 1028 / 431
+        assert _altar_buffs(u, STAT_BAR_RECV) == [25]                        # 1031
+        assert _altar_buffs(u, STAT_DMG_DEALT) == [15]                       # 1023
+        assert _altar_buffs(u, STAT_TRIGGERED_EFFECT) == [25]                # 1026
+        assert _altar_buffs(u, STAT_BASIC_DMG_DEALT) == [25]                 # 1030
+        assert _altar_buffs(u, STAT_EX_EFFECT) == []                         # 시즌 2 에는 필살기 효과 제단이 없다
+        subs = sorted((s.event, s.chance) for s in u.subs if s.effects and s.effects[0].owner == 0)
+        want = [("on_action", 30), ("on_attack", 50)]                        # 1034 CD -1 · 1033 배리어딜
+        if u is tank:
+            want = sorted(want + [("on_attacked", 50)])                      # 1032 수호형만
+        assert subs == want, (u.name, subs)
+    # ATK: 1027 아군 전체 +25 + 직업(1024 치료·보조 / 1025 전사·방해). 수호는 1027 만
+    assert sorted(_altar_buffs(fighter, STAT_ATK)) == [25, 25]
+    assert sorted(_altar_buffs(healer, STAT_ATK)) == [25, 25]
+    assert sorted(_altar_buffs(support, STAT_ATK)) == [25, 25]
+    assert _altar_buffs(tank, STAT_ATK) == [25]
+    assert st.altar_active == ALL2
+    assert fighter.fatal_cd == _run([], team=[CharSpec(FIGHTER, position=1)]).state.allies[0].fatal_cd   # 최대 CD +1 없음
+    assert TRIGGER_CLASS == {1032: "tank"}
+
+
+def test_426_only_hits_trigger_action():
+    """보스 발동 스킬 피격 -75% 는 발동(트리거 액션) hit 에만(inc ×0.25) — 평타·필살은 그대로, 걸린 hit 만 takenTrig."""
+    team = [CharSpec(WAG, position=1)]
+    res = _run([426], team=team, max_turn=6)
+    hits = [ev for ev in res.state.log if ev.detail and ev.detail.get("effLabel")]
+    trig = [ev for ev in hits if ev.detail["effLabel"] == "발동효과"]
+    other = [ev for ev in hits if ev.detail["effLabel"] in ("평타뎀", "EX효과")]
+    assert trig and other
+    assert all(ev.detail.get("takenTrig") and ev.detail["takenTrig"][0]["v"] == -75 for ev in trig)
+    assert all("takenTrig" not in ev.detail for ev in other)
+    base = _run([], team=team, max_turn=6)
+    trig0 = [ev for ev in base.state.log if ev.detail and ev.detail.get("effLabel") == "발동효과"]
+    assert all("takenTrig" not in ev.detail for ev in trig0)            # 제단 없으면 키 자체가 없다(로그 불변)
+    assert trig[0].detail["final"] == pytest.approx(trig0[0].detail["final"] * 0.25, rel=1e-6)
+
+
+def test_1032_tank_heal_only_when_attacked():
+    """수호형만 '공격을 받을 때' 50% 최대HP 15% 자힐 — 적 공격 단계(피격)에서만 발동, 다른 직업에는 설치 안 됨.
+    (적 공격 데미지를 꺼도 적은 매 턴 공격하므로 피격 트리거는 돈다 — 반격과 같은 규칙.)"""
+    team = [CharSpec(TANK, position=1), CharSpec(FIGHTER, position=2)]
+    res = _run([1032], team=team, enemy_hits=1, incoming_hp_pct=10)
+    heals = [ev for ev in res.state.log if ev.src_skill == LABEL_KR[1032] and ev.detail and ev.detail.get("kind") == "heal"]
+    tank, fighter = res.state.allies
+    assert heals and all(ev.detail["target"] == tank.name and ev.action_kind == "피격" for ev in heals)
+    assert not [s for s in fighter.subs if s.effects and s.effects[0].owner == 0]
+    assert not [ev for ev in _run([], team=team).state.log if ev.src_skill == LABEL_KR[1032]]
+
+
+def test_1034_cuts_cd_on_action_like_1012():
+    """시즌 2 3층 1034 = 시즌 1 1012 와 같은 '행동 시 30% → 자신 필살 CD -1'."""
+    a = _run([1012], max_turn=10)
+    b = _run([1034], max_turn=10)
+    assert _ult_turns(a, FIGHTER) == _ult_turns(b, FIGHTER)
+    assert [ev for ev in b.state.log if ev.src_skill == LABEL_KR[1034] and "필살 CD -1" in ev.text]

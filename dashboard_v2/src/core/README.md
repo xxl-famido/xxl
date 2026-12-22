@@ -27,6 +27,7 @@ Node `vm` 에 올려 같은 입력의 결과를 비교한다(`tests/helpers/v1.j
 | export | v1 |
 |---|---|
 | `makeEnv({chars, altar})`, `ENV0`, `cdPlusOf`, `altarProcCdActive`, `ALTAR_CD_PROC(_IDS)`, `ALTAR_FLOORS`, `fcd`, `ffat`, `cdProcSources`, `cdAssistSrc` | L1666-1684, L3221-3224 (전역 altarOn/altarCfg → `env`) |
+| **2.6.1** `ALTAR_SEASON_CUR`(2)·`ALTAR_SEASON_LEGACY`(1)·`ALTAR_SEASON_FLOORS`, `altarSeasonOf(altar)`(없음·모름 = 1), `altarFloorIds(season, floor)`, `altarActiveFloors(altar)`, `ALTAR_CD_PLUS` | 신규 — 방탈출 제단 시즌(엔진 altar.py SEASON_FLOORS 와 같은 표) |
 | `ULT_MODES`, `ultOf`, `ultIsDefault`, `setUlt` | L3205-3216 |
 | `ultModeOf(slot)` → `'auto'|'strict'|'asap'`, `setUltMode(slot, mode)` | v2.1 3택(§9) ↔ v1 `ult.mode`. 옛 `'manual'` 은 `'auto'` 로 읽힘, 남은 `usePlan/plan` 은 지운다 |
 | `SYNC_MAX_GROUPS`, `SYNC_BASES`, `syncOtherDefault`, `syncOtherOf`, `normalizeSyncGroups`, `syncPayloadOf`, `syncGroupOf(groups, pos)`, `migrateSnapSync` | L3230-3322 |
@@ -39,7 +40,7 @@ Node `vm` 에 올려 같은 입력의 결과를 비교한다(`tests/helpers/v1.j
 | `PRESETS`, `TOGGLE_PRESETS`, `presetAvailable`, `presetTarget`, `presetIsOn`, `presetLen`, `fillTarget`, **`allUltPlan`(신규 '모두 필살기')** | openModal 프리셋 L4096-4147 |
 | `teamFingerprint`, `reconcileTurn`, `reconcileAll`(잠긴 턴용 순수 보조) · `missingActors(locked, team, turns, chars)`, `turnClean`, `whyBad`, `turnBad(locked, probe, t)`, `plansFromProbe`, `turnSeqFromProbe` | L1689, L1747-1860, L1926-1938, L2007-2035 |
 | **§9** `PIN_ACTS`, `lineTurns`, `pinCount`, `pinsRowOf`, `withPinsRow`, `sortPins`, `sortLocked`, `lockedWithin`, `isFullyLocked`, `pinFillKind`, `assistFirstUlt`, `assistPulls`, `lineFromPins`, `pinsFromPlan`, `effectiveTeam`, `adoptLegacyPlans`, `presetPinsRow` | 신규 — 핀·잠긴 턴 모델과 구체화(아래 §v2.1) |
-| **§9** `ALTAR_MOON_IDS`, `quickCdAltar()`, `isQuickCdAltar(altar)` | 신규 — 쿨감 제단 스위치 |
+| **§9** `quickCdAltar(season = 1)`, `isQuickCdAltar(altar)` | 신규 — 쿨감 제단 스위치(시즌 1 = 1012·1013, 시즌 2 = 1034) |
 | `COND_DEFAULTS`, `deriveOrder`, `deriveOrderSlots`, `summary.{order,exceptions,sync,cond,tdmg,altar}`, `isDefault.*`(`pins`·`locked` 포함, `manual` 삭제), `lockState`(항상 잠그지 않음 + 잠긴 턴 목록 `turns`) | 신규(목업 아코디언) |
 
 ### payload.js
@@ -63,7 +64,8 @@ Node `vm` 에 올려 같은 입력의 결과를 비교한다(`tests/helpers/v1.j
 - `snapshot()`, `applySnap(s)` (L114-131, L174-202), `saveDraft()`, `loadDraft()` (L203-217), `init({chars})` (init L1342-1377: 초안 → 최근 기록 → 기본 편성)
 - `records.{list, save(snap, data), restore(id) → {rec, undo}, revert(undo), remove(ids), removeExcept(ids), pin, lock, rename, importJson, importText, exportJson, exportCode, sort, search}` (L69-202, L255-290, L526-593)
 - `team.{add(id, i?), remove(i), pick(id), setPickTarget(i), swap(a, b), setSpec(i, spec), update(i, fn|patch), setDefault(), bench()}` — **i 는 0-based 자리 index** (L1398-1440). 빼기/넣기/교체 때 핀 줄·잠긴 턴 항목도 따라간다.
-- `cond.{set, reset}`, `altar.{setOn, setFloor, toggle, apply, quickCd(on) → prev, isQuickCd(), restore(prev)}`, `tdmg.{set, setTurn, clearTurns, apply}`, `sync.{set, op(name,…), preset, groupOf}`
+- `cond.{set, reset}`, `altar.{setOn, setSeason(n), setFloor, toggle, apply, quickCd(on, season = 1) → prev, isQuickCd(), restore(prev)}`, `tdmg.{set, setTurn, clearTurns, apply}`, `sync.{set, op(name,…), preset, groupOf}`
+- **2.6.1 제단 시즌**: `state.altar.season`(새 상태 = 2). 스냅샷·페이로드는 시즌 1 이면 season 을 싣지 않고(예전과 바이트 동일), off 는 그 시즌 그 층 id 만. season 없는 기록·공유 코드 = 시즌 1(`applySnap` 기본), 초안·`woofia_altar` 의 season 없음 = 진행 중 시즌. 공유 코드 제단 꼬리는 시즌 1 이 아니면 `s2:` 접두어. off 하나에 두 시즌 선택이 함께 남는다(id 가 겹치지 않음).
 - `plan.{order, setOrder(positions), move(k, dir), resetOrder, setException(turns, order), clearException, resetExceptions, resetAll, setUltMode(i, mode), setUlt(i, patch), ultAll(kind) → undo, setFed(i, turn, a), setAllyUltAfter(i, on), presetLen}` — i 는 0-based
 - **§9** `plan.{setAssist(pos, on), setKeepDef(pos, on), assistAll(on) → undo}` — **pos 는 1-based**(핀과 같은 좌표)
 - **§9** `pins.{set(turn, pos, act|null), cycle(turn, pos), get(turn, pos), row(pos), line(pos), ultAllowed(turn, pos), count(), clearTurn(turn), clearRow(pos), clearAll(), presetAvailable(pos, name), applyPreset(pos, name) → token|null, revert(token), undo() → label, canUndo(), lockTurn(turn, seq), unlockTurn(turn), unlockAll(), lockAllFromProbe(probe?)}` — turn·pos 1-based

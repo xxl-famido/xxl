@@ -26,10 +26,10 @@ from .effects import (
     STAT_DMG_DEALT, STAT_DMG_TAKEN, STAT_DOT_TAKEN, STAT_DOT_DEALT,
     STAT_BASIC_DMG_DEALT, STAT_EX_EFFECT,
     STAT_TRIGGERED_EFFECT, STAT_HEAL_RECV, STAT_BAR_RECV, STAT_TYPE_ADV_DMG, STAT_DMG_TAKEN_EX,
-    STAT_DMG_TAKEN_FLAT, STAT_DMG_TAKEN_BIG, STAT_LIFESTEAL, SWITCH_COND, Effect,
+    STAT_DMG_TAKEN_TRIG, STAT_DMG_TAKEN_FLAT, STAT_DMG_TAKEN_BIG, STAT_LIFESTEAL, SWITCH_COND, Effect,
 )
 from .kit import ResolvedKit
-from .altar import altar_effects
+from .altar import TRIGGER_CLASS, altar_effects
 from .names import kr, stat_kr
 
 # action-specific outgoing-effect channel for each action type
@@ -936,6 +936,12 @@ def _record_hit(caster: "Unit", tgt: "Unit", pct: float, action: str, act_kr: st
                  for b in tgt.buffs if b.stat == STAT_DMG_TAKEN_EX] if action == "ex" else [])
     if taken_ex:
         inc *= max(0.0, 1 + sum(c["v"] for c in taken_ex) / 100)
+    # 발동(트리거 액션) 피격 한정 받뎀 — 길드 제단 시즌 2 426(보스 발동 스킬 피격 -75%). 별개 곱연산 채널.
+    # 평타 판정 트리거(이태호 내기혼신 action=="basic")·필살기 판정 트리거(투명인간 action=="ex")·DoT 는 제외.
+    taken_trig = ([{"v": round(b.value, 2), "by": b.owner, "skill": b.src_skill}
+                   for b in tgt.buffs if b.stat == STAT_DMG_TAKEN_TRIG] if action == "trigger" else [])
+    if taken_trig:
+        inc *= max(0.0, 1 + sum(c["v"] for c in taken_trig) / 100)
     # 지속(도트) 받는증가는 대상측이라 틱 시점 현재값 (모이루 받는지속딜 +50% 후속 적용 반영)
     dot_taken = ([{"v": round(b.value, 2), "by": b.owner, "skill": b.src_skill}
                   for b in tgt.buffs if b.stat == STAT_DOT_TAKEN] if action == "dot" else [])
@@ -981,6 +987,8 @@ def _record_hit(caster: "Unit", tgt: "Unit", pct: float, action: str, act_kr: st
         "dotDealt": dot_dealt, "dotTaken": dot_taken,
         "elemMult": elem,
     }
+    if taken_trig:                   # 걸렸을 때만 싣는다 — 시즌 2 426 이 없는 전투의 로그·골든은 바이트 그대로
+        struct["takenTrig"] = taken_trig
     state.record(caster.name,
                  f"{act_kr} → {tgt.name} {dmg:,.2f} = "
                  f"{atk:,.2f}{base_label} × {pct:g}% × {out:.4f}[{detail}] × {inc:.4f}in"
@@ -2664,18 +2672,22 @@ def _install_altars(active: list[int], allies: list[Unit], state: BattleState) -
     - 스탯형(BUFF/DEBUFF)은 한 번만 적용 — 대상 어휘(allies/allies_healer/all_enemies)가 팀·적 전체를
       가리키므로 아군 첫 유닛을 시전자로 두고 apply_effect 에 맡긴다(source="passive" → 로그 없음).
     - 트리거형(TRIGGER)은 아군 **각자**에게 구독을 설치한다("플레이어 측이 행동 시 … 자신의 …").
+      직업 한정 제단(altar.TRIGGER_CLASS — 시즌 2 1032 "수호형 캐릭터 획득")은 그 직업 아군에게만.
     - 402(최대 CD +1)는 킷 수준(harness)에서 처리되어 여기서는 빈 목록이 온다.
     제단마다 새 Effect 객체를 만들므로 같은 효과의 2·3층 중복분은 버프 키가 달라 **합산**된다.
     """
     if not active or not allies:
         return
     for aid in active:
+        role = TRIGGER_CLASS.get(aid)
         for eff in altar_effects(aid):
             # 버프 키는 id(effect) — 이 Effect 객체를 전투 동안 살려 두지 않으면 GC 뒤 같은 id가
             # 다음 제단 Effect에 재사용돼 '같은 효과 갱신'으로 오인된다(409·410이 사라지던 버그).
             state.altar_effects.append(eff)
             if eff.kind == TRIGGER:
                 for u in allies:
+                    if role and u.kind != CLASS_ID[role]:
+                        continue
                     # 프로브: 확률 CD감소 등은 '보장'이 아니므로 계획 기준에서 제외 — 단 확률 쿨 감소 가정 유닛은
                     # 굴리지 않고 기회로만 적립하므로(결정론) 설치한다.
                     if eff.chance < 100 and not state.altar_procs and not (

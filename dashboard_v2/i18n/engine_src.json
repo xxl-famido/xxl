@@ -20,6 +20,7 @@
   "frag.elementalDamageTaken": "속성 받는딜",
   "frag.barrierReceived": "받는배리어",
   "frag.exSkillDamageTaken": "필살기 받는딜",
+  "frag.trigSkillDamageTaken": "발동 받는딜",
   "frag.bigHitDamageTaken": "큰 피격 받는딜",
   "frag.damageDealt": "주는딜",
   "frag.damageTaken": "받는딜",

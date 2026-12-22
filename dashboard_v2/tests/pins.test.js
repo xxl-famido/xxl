@@ -230,9 +230,15 @@ test('(c) 사례별 핵심 필드', async () => {
 });
 
 // ── (d) 쿨감 제단 스위치 ──────────────────────────────────────────────────
-test('(d) quickCd on/off/isQuickCd — 별 전부 점등 · 달 1012·1013 만 · altars.json 과 id 일치', () => {
-  const data = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'altars.json'), 'utf8'));
-  data.floors.forEach((f) => assert.deepEqual([...L.ALTAR_MOON_IDS[f.floor]], f.moon.map((a) => a.id), `${f.floor}층 달의 제단 id`));
+test('(d) quickCd on/off/isQuickCd — 별 전부 점등 · 달 1012·1013 만(시즌 1 기본) · altars.json 과 id 일치', () => {
+  const all = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'altars.json'), 'utf8'));
+  assert.equal(all.current, L.ALTAR_SEASON_CUR, 'altars.json current = 진행 중 시즌');
+  all.seasons.forEach((sd) => sd.floors.forEach((f) => {
+    const ids = L.ALTAR_SEASON_FLOORS[sd.season][f.floor - 1];
+    assert.deepEqual([...ids.star], f.star.map((a) => a.id), `시즌 ${sd.season} ${f.floor}층 별의 제단 id`);
+    assert.deepEqual([...ids.moon], f.moon.map((a) => a.id), `시즌 ${sd.season} ${f.floor}층 달의 제단 id`);
+  }));
+  const data = all.seasons.find((x) => x.season === L.ALTAR_SEASON_LEGACY);
   const st = newStore();
   st.cond.set({ forceProc: true });
   assert.equal(st.altar.isQuickCd(), false);

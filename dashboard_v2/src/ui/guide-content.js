@@ -101,7 +101,7 @@ export const GUIDE = [
   { fig: ['tdmg'], kind: 'crop' },
   { sec: 'altar' },
   { p: 'altar.p1' },
-  { ul: ['altar.li1', 'altar.li2', 'altar.li3', 'altar.li4', 'altar.li5'] },
+  { ul: ['altar.season', 'altar.li1', 'altar.li2', 'altar.li3', 'altar.li4', 'altar.li5'] },
   { fig: ['altar'], kind: 'crop' },
   { note: 'altar.note1' },
   { sec: 'run' },

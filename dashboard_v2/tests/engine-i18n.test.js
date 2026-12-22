@@ -98,3 +98,18 @@ for (const lang of ['en', 'ja', 'zh']) {
     }
   });
 }
+
+// 방탈출 시즌 2 별의 제단 426: 엔진 능력치 이름 '발동 받는딜'(names.STAT_KR_LABEL) — '받는딜'·'발동' 보다 먼저(긴 조각 우선) 옮겨진다.
+for (const lang of ['en', 'ja', 'zh']) {
+  test(`발동 받는딜 조각 → ${lang} 한글 잔여 없음`, async () => {
+    const i18n = createI18n({ lang, dicts, storage: null, dev: false });
+    await i18n.ready;
+    const out = i18n.translateEngine('발동 받는딜 -75%');
+    assert.ok(!HANGUL.test(out), `${lang}: '${out}'`);
+  });
+}
+test('kr: 발동 받는딜 → 용어집 문구(발동 스킬로 받는 데미지)', async () => {
+  const i18n = createI18n({ lang: 'kr', dicts, storage: null, dev: false });
+  await i18n.ready;
+  assert.equal(i18n.translateEngine('발동 받는딜 -75%'), '발동 스킬로 받는 데미지 -75%');
+});

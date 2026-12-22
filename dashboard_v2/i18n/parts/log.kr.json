@@ -48,6 +48,7 @@
  "log.r.takenG": "받는 데미지",
  "log.r.takenP": "속성 받는 데미지",
  "log.r.takenEx": "필살기로 받는 데미지",
+ "log.r.takenTrig": "발동 스킬로 받는 데미지",
  "log.r.dotDealt": "지속형 데미지 증가",
  "log.r.dotTaken": "받는 지속형 데미지",
  "log.r.elem.adv": "유리 속성",

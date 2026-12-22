@@ -121,6 +121,7 @@
  "gd.tdmg.li3": "<b>Vary by turn</b> sets the number of allies hit (1–4 · All; if fewer than all, allies with the highest current HP% first) and a different % per turn. Empty cells use the default.",
  "gd.altar.title": "Escape Room Altars",
  "gd.altar.p1": "Applies the guild escape room altar effects to the battle. Turn on <b>Use altar effects</b> and choose floors and altars in <b>Set lit altars by floor</b>.",
+ "gd.altar.season": "By default the altars of the current escape room season (Season 2) are used. Last season's altars (Season 1) can be chosen at the bottom of the settings sheet, and records and share codes saved before 2.6.1 open with the Season 1 altars.",
  "gd.altar.li1": "For the <b>Star Altar</b>, the penalties of unlit altars apply to the battle; for the <b>Moon Altar</b>, the buffs of lit altars apply. By default everything is lit (no penalties · all buffs).",
  "gd.altar.li2": "Floors can only be used in order from floor 1, and turning on an upper floor also turns on the floors below. When the same effect is on several floors, they all add up.",
  "gd.altar.li3": "The Boss ATK · boss damage dealt · ally damage taken Star Altars only affect results when Incoming Damage is on.",

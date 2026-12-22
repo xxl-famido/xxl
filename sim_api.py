@@ -9,7 +9,7 @@ from collections import defaultdict
 
 from woofia_sim.engine import _kit_has_hp_gate
 from woofia_sim.harness import CharSpec, default_priority, first_fatal_turn, run_team
-from woofia_sim.altar import resolve_altars, summarize as altar_summary, parse_sync_groups, parse_ult_policy
+from woofia_sim.altar import altar_season, resolve_altars, summarize as altar_summary, parse_sync_groups, parse_ult_policy
 from woofia_sim.kit import resolve_kit
 from woofia_sim.stats import (
     MAX_EVO,
@@ -330,7 +330,8 @@ def _parse_turn_damage(td, turns: int) -> list[float] | None:
 
 
 def run_sim(cfg: dict) -> dict:
-    # 길드 제단: {"on", "floors":{"1":{"on","off":[id]}}, "groups":[…]} → 걸리는 제단 Id 목록(층 누적·별/달 부호 반영).
+    # 길드 제단: {"on", "season", "floors":{"1":{"on","off":[id]}}, "groups":[…]} → 걸리는 제단 Id 목록(층 누적·별/달 부호 반영).
+    # season 이 없으면 시즌 1(옛 기록·공유 코드·구버전 화면) — 새 화면은 항상 싣는다.
     # 미지정/off = [] → 엔진 경로 불변(회귀 기준). 보스 ATK·주는뎀·아군 받뎀 별 제단은 피격 모드에서만 작동.
     # 궁극기 사용 방식(team[].ult)·연동 그룹(cfg.sync, 구: altar.groups)은 제단과 무관하게 항상 받는다 —
     # 제단은 CD 를 바꾸는 여러 요인 중 하나일 뿐이라 제단 ON 에 묶어 두면 기능이 화면에서 사라졌다(사용자 피드백).
@@ -562,7 +563,7 @@ def run_sim(cfg: dict) -> dict:
                      "dpsMin": round(min(run_dps), 2), "dpsMid": round(_median(run_dps), 2),
                      "dpsMax": round(max(run_dps), 2),
                      # 걸린 길드 제단(별 n·달 m·Id 목록) — 미사용이면 None (UI는 표시 생략)
-                     "altar": ({**altar_summary(altar_ids), "groups": len(sync_groups)}
+                     "altar": ({**altar_summary(altar_ids, altar_season(cfg.get("altar"))), "groups": len(sync_groups)}
                                if altar_ids else None),
                      # 연동(궁 맞추기) 그룹 수 — 제단과 무관하게 결과 헤더에 표시(0 = 미사용)
                      "sync": len(sync_groups),

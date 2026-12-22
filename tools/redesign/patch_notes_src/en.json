@@ -1,5 +1,24 @@
 {
  "_comment": "English translation of kr.json (tidied patch notes). Same versions, same items order/count, one details line per Korean line. Terms follow dashboard_v2/i18n/en.json.",
+ "2.6.1": {
+  "title": "Escape Room Altars updated to Season 2",
+  "items": [
+   {
+    "text": "The Escape Room Altars now follow Guild Escape Room Season 2. Each floor's 3·4·5 Star Altars and 3·4·5 Moon Altars have been replaced with the new effects.",
+    "details": [
+     "New effects include Boss(es) Triggered Skill damage taken -75% (Star), Companions' damage dealt, Basic Attack damage and Triggered Skill effect up (Moon), and a 50% chance for Tank Companions to heal 15% of their own max HP when attacked (Moon).",
+     "Season 1's max EX Skill CD +1 (Star) and EX Skill effect up, chance EX Skill CD -3 on EX Skill and chance self-heal on action (Moon) are gone in Season 2. The 30% chance EX Skill CD -1 on action moved to a 3rd-floor Moon Altar.",
+     "The Companions' DoT taken altars have no effect on results, since enemies in the simulator don't deal DoT."
+    ]
+   },
+   {
+    "text": "Season 1 altars are kept as the past season. You can pick them at the bottom of the altar settings sheet, and records and share codes saved before 2.6.1 are calculated with the Season 1 altars, as they were.",
+    "details": [
+     "Your work in progress (the state before reloading) carries over to Season 2. Season 1 choices aren't erased and show up again when you switch back to Season 1."
+    ]
+   }
+  ]
+ },
  "2.6": {
   "title": "New companion ‘Walker’",
   "items": [

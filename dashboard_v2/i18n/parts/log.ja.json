@@ -48,6 +48,7 @@
  "log.r.takenG": "被ダメージ",
  "log.r.takenP": "属性被ダメージ",
  "log.r.takenEx": "必殺技の被ダメージ",
+ "log.r.takenTrig": "誘発スキルの被ダメージ",
  "log.r.dotDealt": "継続ダメージ増加",
  "log.r.dotTaken": "被継続ダメージ",
  "log.r.elem.adv": "相性",

@@ -2,6 +2,72 @@
  "_comment": "패치 히스토리. 최신이 위. 원문은 tools/redesign/patch_notes_src/*.json, build_patch_notes.py 로 생성 — 이 파일을 직접 고치지 말 것. 버전 규칙: 동료 추가 = 메이저 x.y(펼침·히어로), 그 사이 = 패치 x.y.z(접힘, 최신이면 펼침). cat: new|balance|fix|qol. text/details[] 는 {kr,en,ja,zh,zhs}. items[].chars = 인라인 얼굴.",
  "releases": [
   {
+   "version": "2.6.1",
+   "date": "2026-12-22",
+   "highlight": false,
+   "title": {
+    "kr": "방탈출 제단 시즌 2 반영",
+    "en": "Escape Room Altars updated to Season 2",
+    "ja": "脱出部屋の祭壇をシーズン2に更新",
+    "zh": "密室祭壇更新為第 2 季",
+    "zhs": "密室祭坛更新为第 2 季"
+   },
+   "items": [
+    {
+     "cat": "new",
+     "text": {
+      "kr": "방탈출 제단을 길드 방탈출 시즌 2 기준으로 바꿨습니다. 층마다 별의 제단 3·4·5개와 달의 제단 3·4·5개가 새 효과로 바뀌었습니다.",
+      "en": "The Escape Room Altars now follow Guild Escape Room Season 2. Each floor's 3·4·5 Star Altars and 3·4·5 Moon Altars have been replaced with the new effects.",
+      "ja": "脱出部屋の祭壇をギルド脱出部屋シーズン2基準に変更しました。各階の星の祭壇3・4・5個と月の祭壇3・4・5個が新しい効果に変わりました。",
+      "zh": "密室祭壇已改為以公會密室第 2 季為準。各層的星之祭壇 3·4·5 座與月之祭壇 3·4·5 座都換成了新效果。",
+      "zhs": "密室祭坛已改为以公会密室第 2 季为准。各层的星之祭坛 3·4·5 座与月之祭坛 3·4·5 座都换成了新效果。"
+     },
+     "details": [
+      {
+       "kr": "새 효과: 보스 측이 받는 발동 스킬 데미지 75% 감소(별), 아군 주는 데미지·보통 공격 데미지·발동 스킬 효과 증가(달), 수호형 동료가 공격받을 때 50% 확률로 자신 최대 HP 15% 치료(달) 등.",
+       "en": "New effects include Boss(es) Triggered Skill damage taken -75% (Star), Companions' damage dealt, Basic Attack damage and Triggered Skill effect up (Moon), and a 50% chance for Tank Companions to heal 15% of their own max HP when attacked (Moon).",
+       "ja": "新しい効果：ボス側が受ける誘発スキルダメージ75%減少（星）、味方の与ダメージ・通常攻撃ダメージ・誘発スキル効果の増加（月）、守護型の仲間が攻撃を受けると50%の確率で自分の最大HPの15%を回復（月）など。",
+       "zh": "新效果包括：頭目方受到觸發技傷害減少75%（星）、我方造成傷害・普攻傷害・觸發技效果增加（月），以及守護型角色受到攻擊時有50%機率以自身最大生命值15%治療自身（月）等。",
+       "zhs": "新效果包括：头目方受到触发技伤害减少75%（星）、我方造成伤害・普攻伤害・触发技效果增加（月），以及守护型角色受到攻击时有50%机率以自身最大生命值15%治疗自身（月）等。"
+      },
+      {
+       "kr": "시즌 1의 필살기 최대 CD 1턴 증가(별)와 필살기 효과 증가·필살기 사용 시 확률 CD 3 감소·행동 시 확률 자기 치료(달)는 시즌 2에 없습니다. 행동 시 30% 확률 필살기 CD 1 감소는 3층 달의 제단으로 옮겨졌습니다.",
+       "en": "Season 1's max EX Skill CD +1 (Star) and EX Skill effect up, chance EX Skill CD -3 on EX Skill and chance self-heal on action (Moon) are gone in Season 2. The 30% chance EX Skill CD -1 on action moved to a 3rd-floor Moon Altar.",
+       "ja": "シーズン1の必殺技最大CD1ターン増加（星）と、必殺技効果増加・必殺技発動時の確率CD3減少・行動時の確率自己回復（月）はシーズン2にはありません。行動時30%の確率で必殺技CD1減少は3階の月の祭壇に移りました。",
+       "zh": "第 1 季的必殺技最大CD增加1回合（星），以及必殺技效果增加・必殺時機率CD減少3・行動時機率治療自身（月）在第 2 季已不存在。行動時30%機率必殺技CD減少1移到了3層的月之祭壇。",
+       "zhs": "第 1 季的必杀技最大CD增加1回合（星），以及必杀技效果增加・必杀时机率CD减少3・行动时机率治疗自身（月）在第 2 季已不存在。行动时30%机率必杀技CD减少1移到了3层的月之祭坛。"
+      },
+      {
+       "kr": "아군이 받는 지속 데미지 제단은 시뮬레이터의 적이 지속 데미지를 주지 않아 결과에 영향이 없습니다.",
+       "en": "The Companions' DoT taken altars have no effect on results, since enemies in the simulator don't deal DoT.",
+       "ja": "味方の受ける継続ダメージの祭壇は、シミュレーターの敵が継続ダメージを与えないため結果に影響しません。",
+       "zh": "我方受到持續傷害的祭壇，因模擬器中的敵人不會造成持續傷害，不影響結果。",
+       "zhs": "我方受到持续伤害的祭坛，因模拟器中的敌人不会造成持续伤害，不影响结果。"
+      }
+     ]
+    },
+    {
+     "cat": "qol",
+     "text": {
+      "kr": "시즌 1 제단은 지난 시즌으로 남겨 두었습니다. 제단 설정 시트 맨 아래에서 고를 수 있고, 2.6.1 전에 저장한 기록·공유 코드는 그때 결과대로 시즌 1 제단으로 계산합니다.",
+      "en": "Season 1 altars are kept as the past season. You can pick them at the bottom of the altar settings sheet, and records and share codes saved before 2.6.1 are calculated with the Season 1 altars, as they were.",
+      "ja": "シーズン1の祭壇は過去シーズンとして残しました。祭壇設定シートの一番下で選べ、2.6.1より前に保存した記録・共有コードは当時の結果どおりシーズン1の祭壇で計算します。",
+      "zh": "第 1 季祭壇保留為過去賽季。可在祭壇設定面板最下方選擇，2.6.1 之前儲存的紀錄與分享代碼會依當時結果以第 1 季祭壇計算。",
+      "zhs": "第 1 季祭坛保留为过去赛季。可在祭坛设定面板最下方选择，2.6.1 之前储存的纪录与分享代码会依当时结果以第 1 季祭坛计算。"
+     },
+     "details": [
+      {
+       "kr": "작업 중이던 상태(새로 고침 전 상태)는 시즌 2로 이어집니다. 시즌 1 선택은 지워지지 않아 시즌 1로 돌리면 그대로 보입니다.",
+       "en": "Your work in progress (the state before reloading) carries over to Season 2. Season 1 choices aren't erased and show up again when you switch back to Season 1.",
+       "ja": "作業中の状態（再読み込み前の状態）はシーズン2に引き継がれます。シーズン1の選択は消えず、シーズン1に戻すとそのまま表示されます。",
+       "zh": "作業中的狀態（重新整理前的狀態）會延續到第 2 季。第 1 季的選擇不會被清除，切回第 1 季即可看到。",
+       "zhs": "作业中的状态（重新整理前的状态）会延续到第 2 季。第 1 季的选择不会被清除，切回第 1 季即可看到。"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "version": "2.6",
    "date": "2026-12-16",
    "highlight": true,

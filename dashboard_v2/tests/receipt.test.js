@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { receiptOf, hitReceipt, incomingReceipt } from '../src/core/receipt.js';
 
-const FIX = ['result_default.json', 'result_barrier.json', 'result_altar.json'].map(f => new URL(`../../tools/redesign/fixtures/${f}`, import.meta.url));
+// result_altar_s2: 방탈출 시즌 2 제단 24개 전부(426 발동 받는 데미지 −75% → takenTrig 행 · 1032 수호 자힐 · 1034), 받는 데미지 3%
+const FIX = ['result_default.json', 'result_barrier.json', 'result_altar.json', 'result_altar_s2.json'].map(f => new URL(`../../tools/redesign/fixtures/${f}`, import.meta.url));
 
 for (const url of FIX) {
   test(`실결과 ${url.pathname.split('/').pop()}: 계산 내역 = 엔진 값(설명되지 않은 차이 0)`, { skip: !existsSync(url) }, () => {
@@ -40,6 +41,15 @@ test('큰 피격 받는 데미지(takenBig)는 별도 곱 행으로 엔진 값�
   const r = incomingReceipt({ raw: 1000, dmg: 720, taken: [{ v: -10 }], takenP: [], takenBig: [{ v: -20, over: 10 }], dealt: [], atkPct: [] });
   assert.equal(r.matched, true);
   assert.ok(r.rows.some(x => x.id === 'takenBig' && Math.abs(x.mult - 0.8) < 1e-9));
+});
+
+test('발동 스킬로 받는 데미지(takenTrig)는 받는 데미지 뒤 별도 곱 행 — 0 하한', () => {
+  // 시즌 2 별의 제단 426: 1000 × 1.0(스킬) × 0.25(발동 받는 데미지 −75%) = 250
+  const r = hitReceipt({ act: 'x', base: 1000, atkTotal: 1000, baseAtk: [], atk: [], flat: [], skillPct: 100, dealt: [], eff: [], takenTrig: [{ v: -75, by: 0, skill: '별 제단 2층' }], elemMult: 1, final: 250 });
+  assert.equal(r.matched, true);
+  assert.deepEqual(r.rows.map(x => x.id), ['base', 'skill', 'takenTrig']);
+  const z = hitReceipt({ act: 'x', base: 1000, atkTotal: 1000, baseAtk: [], atk: [], flat: [], skillPct: 100, dealt: [], eff: [], takenTrig: [{ v: -150 }], elemMult: 1, final: 0 });
+  assert.equal(z.matched, true, '−100% 아래는 0');
 });
 
 test('상성 ×1.5 · 수면 · 스킬 계수 순서', () => {

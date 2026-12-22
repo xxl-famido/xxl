@@ -56,6 +56,12 @@
 .altar-tag.buff { background: var(--accent-subtle); color: var(--accent-text); }
 .altar-tag.proc { background: var(--bg-selected); color: var(--text-secondary); }
 .altar-foot { border-top: var(--border-w) solid var(--border-subtle); padding-top: var(--space-4); }
+/* 지난 시즌으로 계산 중 안내(맨 위) · 지난 시즌 고르기(맨 아래 작은 줄) */
+.altar-legacy { flex-wrap: wrap; align-items: center; background: var(--status-warning-subtle); color: var(--status-warning-text); }
+.altar-legacy .ic { margin-top: 0; color: inherit; }
+.altar-legacy > span { flex: 1; min-width: 12em; }
+.altar-past { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: calc(-1 * var(--space-3)); }
+.altar-past .hint { flex: 1; min-width: 12em; font: var(--text-caption); }
 
 /* ── 턴마다 받는 데미지 시트 ── */
 .tdmg-sheet { display: flex; flex-direction: column; gap: var(--space-5); }
