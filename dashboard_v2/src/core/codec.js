@@ -8,7 +8,7 @@
  * 압축은 브라우저/Node 공통 CompressionStream('deflate') + base64url. 라벨은 코드에 싣지 않고 chars 로 재생성한다.
  */
 import { specOn, specOf, SPEC_SLOTS, promoteLegacySpec } from './spec.js';
-import { ultOf, ultIsDefault, normalizeSyncGroups, syncOtherOf, syncOtherDefault, migrateSnapSync, ALTAR_FLOORS } from './plan.js';
+import { ultOf, ultIsDefault, normalizeSyncGroups, syncOtherOf, syncOtherDefault, migrateSnapSync, ALTAR_FLOORS, ALTAR_SEASON_LEGACY } from './plan.js';
 import { makeLabel } from './format.js';
 
 export const CID0 = 10000;
@@ -114,24 +114,29 @@ export function decGroups(str) {
     }), miss: m[3] ? 'asap' : 'wait' };
   }).filter(Boolean));
 }
-/** ''=OFF / 'N:off1/off2/off3' (N=켜진 층 수). 입력은 altarPayload 형식(off 배열). */
+/**
+ * ''=OFF / 'N:off1/off2/off3' (N=켜진 층 수) — 시즌 1 이 아니면 앞에 'sK:'(예 's2:3:426/…').
+ * 시즌 1 은 접두어가 없어 예전 코드와 바이트 동일. 구버전(v1) 디코더는 접두어 코드를 제단 없음으로 읽는다(v1 은 시즌 1 전용).
+ * 입력은 altarPayload 형식(off 배열).
+ */
 export function encAltar(a) {
   if (!a || !a.on) return '';
   let n = 0;
   for (const f of ALTAR_FLOORS) { const v = a.floors && a.floors[f]; if (v && v.on !== false) n = f; else break; }
   const offs = ALTAR_FLOORS.map((f) => ((a.floors && a.floors[f] && a.floors[f].off) || []).map(Number).filter((x) => x > 0).sort((x, y) => x - y).join(','));
-  return n + ':' + offs.join('/');
+  const season = a.season == null ? ALTAR_SEASON_LEGACY : Math.round(+a.season);
+  return (Number.isFinite(season) && season > 0 && season !== ALTAR_SEASON_LEGACY ? 's' + season + ':' : '') + n + ':' + offs.join('/');
 }
 export function decAltar(str) {
   if (!str || typeof str !== 'string') return null;
-  const m = /^(\d):([^|]*)(?:\|(.*))?$/.exec(str); if (!m) return null;
-  const n = +m[1], parts = m[2].split('/');
+  const m = /^(?:s(\d{1,2}):)?(\d):([^|]*)(?:\|(.*))?$/.exec(str); if (!m) return null;
+  const n = +m[2], parts = m[3].split('/');
   const floors = {};
   ALTAR_FLOORS.forEach((f, i) => {
     floors[f] = { on: f <= n, off: (parts[i] || '').split(',').map(Number).filter((x) => x > 0).sort((a, b) => a - b) };
   });
-  const out = { on: true, floors };
-  const groups = decGroups(m[3]).filter((g) => g.anchor && g.members.length);   // 구 코드의 '|그룹' 꼬리
+  const out = m[1] ? { on: true, season: +m[1], floors } : { on: true, floors };
+  const groups = decGroups(m[4]).filter((g) => g.anchor && g.members.length);   // 구 코드의 '|그룹' 꼬리
   if (groups.length) out.groups = groups;
   return out;
 }

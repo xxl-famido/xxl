@@ -8,7 +8,7 @@
  *   · 완전 수동(turnPlans) 재조정 L1686-1860 · L1919-2044
  *
  * v1 전역(CHARS·altarOn·altarCfg·syncGroups·team)은 인자로 받는다. 플래너 함수는 마지막 인자로
- * `env = makeEnv({ chars, altar })` 를 받는다 — 402(최대 CD+1)·확률 쿨 감소 제단 상태가 여기 들어 있다.
+ * `env = makeEnv({ chars, altar })` 를 받는다 — 최대 CD+N(시즌 1 402)·확률 쿨 감소 제단 상태가 여기 들어 있다.
  * DOM·토스트는 없다. 사용자에게 알릴 일은 반환값({status, reason, …})으로 돌려준다.
  */
 import { HOLD_ULT_IDS, ULT3_IDS, PASSIVE_DEF_ID, TAEHO_ID, UK_ID, IMBUEON_ID, basePriority } from './format.js';
@@ -16,21 +16,51 @@ import { specRune } from './spec.js';
 
 // ── 환경(제단이 계획 모델에 주는 영향) ─────────────────────────────────────
 export const ALTAR_FLOORS = Object.freeze([1, 2, 3]);
-export const ALTAR_CD_PLUS_ID = 402;                       // 필살기 최대 CD +1 (별: 해제 = 서 있음 = 적용)
-export const ALTAR_CD_PROC_IDS = Object.freeze([1012, 1013]);
-/** 확률 쿨 감소의 계획 모델(엔진 altar.py 와 같은 값). on: 'act' 행동마다 / 'ult' 필살기마다. */
-export const ALTAR_CD_PROC = Object.freeze({ 1012: { on: 'act', amt: 1, ch: 30 }, 1013: { on: 'ult', amt: 3, ch: 30 } });
+/** 시즌: 새 상태·옛 초안의 기본 = 진행 중 시즌(altars.json current 와 같아야 한다 — tests 대조).
+ * season 키가 없는 기록·공유 코드·엔진 cfg 는 시즌 1(지난 시즌) — 그래서 스냅샷은 시즌 1이면 season 을 싣지 않는다. */
+export const ALTAR_SEASON_CUR = 2;
+export const ALTAR_SEASON_LEGACY = 1;
+const _ff = (x) => Object.freeze(x.map((r) => Object.freeze({ star: Object.freeze(r[0]), moon: Object.freeze(r[1]) })));
+/** 시즌별 층 실배치(엔진 woofia_sim/altar.py SEASON_FLOORS · altars.json 과 같아야 한다 — tests 대조). index 0 = 1층. */
+export const ALTAR_SEASON_FLOORS = Object.freeze({
+  1: _ff([[[401, 402, 413], [1011, 1012, 1013]], [[414, 415, 416, 417], [1014, 1015, 1016, 1017]],
+    [[406, 407, 408, 409, 410], [1018, 1019, 1020, 1021, 1022]]]),
+  2: _ff([[[423, 424, 425], [1023, 1024, 1025]], [[426, 427, 428, 429], [1026, 1027, 1028, 1029]],
+    [[430, 431, 432, 433, 434], [1030, 1031, 1032, 1033, 1034]]]),
+});
+/** 필살기 최대 CD +N(별: 해제 = 서 있음 = 적용). 시즌 1 1층 402 뿐. */
+export const ALTAR_CD_PLUS = Object.freeze({ 402: 1 });
+export const ALTAR_CD_PLUS_ID = 402;
+/** 확률 쿨 감소의 계획 모델(엔진 altar.py 와 같은 값). on: 'act' 행동마다 / 'ult' 필살기마다. 시즌 2 는 3층 1034. */
+export const ALTAR_CD_PROC = Object.freeze({ 1012: { on: 'act', amt: 1, ch: 30 }, 1013: { on: 'ult', amt: 3, ch: 30 }, 1034: { on: 'act', amt: 1, ch: 30 } });
+export const ALTAR_CD_PROC_IDS = Object.freeze(Object.keys(ALTAR_CD_PROC).map(Number));
 
-/** v1 `cdPlus()` — 마스터 ON · 1층 ON · 402 해제(=서 있음)면 1. altar = state.altar {on, floors}. */
-export function cdPlusOf(altar) {
-  const f = altar && altar.on && altar.floors && altar.floors[1];
-  return (f && f.on !== false && f.off && f.off[ALTAR_CD_PLUS_ID]) ? 1 : 0;
+/** altar 의 시즌 — 없거나 모르는 값이면 시즌 1(엔진 altar.altar_season 과 같은 규칙. 상태 객체는 store 가 항상 채운다). */
+export const altarSeasonOf = (altar) => (altar && ALTAR_SEASON_FLOORS[altar.season] ? +altar.season : ALTAR_SEASON_LEGACY);
+/** 그 시즌 그 층의 제단 { star, moon } — 없으면 빈 배열. */
+export const altarFloorIds = (season, floor) => (ALTAR_SEASON_FLOORS[season] && ALTAR_SEASON_FLOORS[season][floor - 1]) || { star: [], moon: [] };
+/** 켜진 층(1..N 접두 — 아래층이 꺼지면 위층은 무시). 층 항목이 없으면 켜짐(엔진과 같다). 마스터 OFF = []. */
+export function altarActiveFloors(altar) {
+  if (!altar || !altar.on) return [];
+  const out = [];
+  for (const f of ALTAR_FLOORS) { const v = altar.floors && altar.floors[f]; if (v && v.on === false) break; out.push(f); }
+  return out;
 }
-/** v1 `altarProcCdActive()` — 걸려 있는 확률 쿨 감소 제단 id. */
+const _isOff = (altar, f, id) => !!(altar.floors && altar.floors[f] && altar.floors[f].off && altar.floors[f].off[id]);
+
+/** v1 `cdPlus()` — 켜진 층의 최대 CD +N 별 제단이 해제(=서 있음)면 그만큼. altar = state.altar {on, season, floors}. */
+export function cdPlusOf(altar) {
+  const season = altarSeasonOf(altar);
+  let plus = 0;
+  for (const f of altarActiveFloors(altar)) for (const id of altarFloorIds(season, f).star) if (ALTAR_CD_PLUS[id] && _isOff(altar, f, id)) plus += ALTAR_CD_PLUS[id];
+  return plus;
+}
+/** v1 `altarProcCdActive()` — 걸려 있는 확률 쿨 감소 제단 id(켜진 층 · 점등한 달의 제단). */
 export function altarProcCdActive(altar) {
-  const f = altar && altar.on && altar.floors && altar.floors[1];
-  if (!f || f.on === false) return [];
-  return ALTAR_CD_PROC_IDS.filter((id) => !(f.off && f.off[id]));
+  const season = altarSeasonOf(altar);
+  const out = [];
+  for (const f of altarActiveFloors(altar)) for (const id of altarFloorIds(season, f).moon) if (ALTAR_CD_PROC[id] && !_isOff(altar, f, id)) out.push(id);
+  return out;
 }
 /**
  * 계획 계산 환경. chars = id→meta(API.chars), altar = state.altar, team = 편성(선택).
@@ -1238,28 +1268,27 @@ export function pinUltRow(slot, i, team, pins, turns, turn, env = ENV0) {
 }
 
 // ── 방탈출 제단: 쿨감 제단 스위치 (§9 quickCd) ───────────────────────────
-/** 달의 제단 id(altars.json 과 같은 값 — tests/pins.test.js 가 대조). 나머지 id 는 별의 제단. */
-export const ALTAR_MOON_IDS = Object.freeze({ 1: [1011, 1012, 1013], 2: [1014, 1015, 1016, 1017], 3: [1018, 1019, 1020, 1021, 1022] });
-/** 쿨감 제단만: 전 층 사용 · 별 제단 전부 점등(off 없음) · 달 제단은 1012·1013 만 점등. */
-export function quickCdAltar() {
+/** 쿨감 제단만: 전 층 사용 · 별 제단 전부 점등(off 없음) · 달 제단은 확률 쿨 감소(시즌 1 1012·1013 / 시즌 2 1034)만 점등.
+ * 기본 = 시즌 1 — 사용자 APK '길드전 모드'(시즌 1 시절) 재현용으로 피드백 하네스가 쓴다. */
+export function quickCdAltar(season = ALTAR_SEASON_LEGACY) {
+  const sz = ALTAR_SEASON_FLOORS[season] ? +season : ALTAR_SEASON_LEGACY;
   const floors = {};
   ALTAR_FLOORS.forEach((f) => {
     const off = {};
-    ALTAR_MOON_IDS[f].forEach((id) => { if (!ALTAR_CD_PROC_IDS.includes(id)) off[id] = true; });
+    altarFloorIds(sz, f).moon.forEach((id) => { if (!ALTAR_CD_PROC[id]) off[id] = true; });
     floors[f] = { on: true, off };
   });
-  return { on: true, floors };
+  return { on: true, season: sz, floors };
 }
-/** 제단이 정확히 '쿨감 제단만' 구성인가. */
+/** 제단이 정확히 '쿨감 제단만' 구성인가(그 시즌 제단만 본다 — 다른 시즌 선택은 off 에 남아 있어도 무관). */
 export function isQuickCdAltar(altar) {
   if (!altar || !altar.on) return false;
-  const q = quickCdAltar();
+  const season = altarSeasonOf(altar), q = quickCdAltar(season);
   return ALTAR_FLOORS.every((f) => {
     const c = altar.floors && altar.floors[f];
     if (!c || c.on === false) return false;
-    const a = Object.keys(c.off || {}).filter((k) => c.off[k]).map(Number).sort((x, y) => x - y);
-    const b = Object.keys(q.floors[f].off).map(Number).sort((x, y) => x - y);
-    return a.length === b.length && a.every((x, k) => x === b[k]);
+    const { star, moon } = altarFloorIds(season, f);
+    return [...star, ...moon].every((id) => !!(c.off && c.off[id]) === !!q.floors[f].off[id]);
   });
 }
 
@@ -1323,10 +1352,9 @@ export const summary = Object.freeze({
   altar(state) {
     const a = state.altar;
     if (!a || !a.on) return { key: 'cond.altar.sum.off', vars: {} };
-    let floors = 0;
-    for (const f of ALTAR_FLOORS) { const v = a.floors && a.floors[f]; if (v && v.on !== false) floors = f; else break; }
-    const off = ALTAR_FLOORS.slice(0, floors).reduce((s, f) => s + Object.keys((a.floors[f] && a.floors[f].off) || {}).length, 0);
-    return { key: 'cond.altar.sum', vars: { floors, off, cdPlus: cdPlusOf(a), procIds: altarProcCdActive(a) } };
+    const season = altarSeasonOf(a), act = altarActiveFloors(a), floors = act.length ? act[act.length - 1] : 0;
+    const off = act.reduce((s, f) => { const { star, moon } = altarFloorIds(season, f); return s + [...star, ...moon].filter((id) => _isOff(a, f, id)).length; }, 0);
+    return { key: 'cond.altar.sum', vars: { season, floors, off, cdPlus: cdPlusOf(a), procIds: altarProcCdActive(a) } };
   },
 });
 

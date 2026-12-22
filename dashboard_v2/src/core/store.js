@@ -14,7 +14,7 @@
 import { makeLabel, IMBUEON_ID, HOLD_ULT_IDS, basePriority } from './format.js';
 import { promoteLegacySpec } from './spec.js';
 import {
-  COND_DEFAULTS, ALTAR_FLOORS, makeEnv, normalizeSyncGroups, syncPayloadOf, migrateSnapSync, syncOps, applySyncPreset,
+  COND_DEFAULTS, ALTAR_FLOORS, ALTAR_SEASON_CUR, ALTAR_SEASON_LEGACY, ALTAR_SEASON_FLOORS, altarSeasonOf, makeEnv, normalizeSyncGroups, syncPayloadOf, migrateSnapSync, syncOps, applySyncPreset,
   detachSync, attachSync, swapSyncPositions, teamOrder, ultOf, setUlt, setUltMode, syncGroupOf, syncOtherOf, presetLen,
   missingActors, plansFromProbe, effectiveTeam, pinsRowOf, withPinsRow, sortPins, sortLocked, lockedWithin,
   adoptLegacyPlans, presetPinsRow, quickCdAltar, isQuickCdAltar, pinCount, planView, PIN_ACTS, cellsOf, fillRowPins, repeatRowPins, taehoFedTurns,
@@ -26,7 +26,11 @@ export const KEYS = Object.freeze({ history: 'woofia_history', draft: 'woofia_dr
 export const HISTORY_MAX = 40;
 export const DEFAULT_TEAM = Object.freeze([10401, 10410, 10421, 10428, 10425]);
 export const TDMG_DEFAULTS = Object.freeze({ on: false, pct: 10, adv: false, per: {}, hits: 5 });
-export const altarDefaults = () => ({ on: false, floors: { 1: { on: true, off: {} }, 2: { on: true, off: {} }, 3: { on: true, off: {} } } });
+export const altarDefaults = () => ({ on: false, season: ALTAR_SEASON_CUR, floors: { 1: { on: true, off: {} }, 2: { on: true, off: {} }, 3: { on: true, off: {} } } });
+/** 알려진 시즌이면 그 값, 아니면 fallback. */
+const seasonOr = (v, fallback) => (ALTAR_SEASON_FLOORS[v] ? +v : fallback);
+/** 그 시즌 제단 id 전체(층 무관). */
+const seasonIdSet = (season) => new Set((ALTAR_SEASON_FLOORS[season] || []).flatMap((r) => [...r.star, ...r.moon]));
 export const newSlot = (id) => ({ id, skill: 10, rune: true, rotation: '' });
 const PLAN_UNDO_MAX = 30;
 
@@ -42,16 +46,27 @@ export function normalizeAltarFloors(floors) {
   });
   return floors;
 }
-/** 기록/공유 코드의 altar 스냅샷 → 제단 상태(v1 applyAltarSnap). OFF·옛 기록은 켜짐만 끄고 구성은 유지. */
-export function altarFromSnap(a, prev) {
+/**
+ * 기록/공유 코드의 altar 스냅샷 → 제단 상태(v1 applyAltarSnap). OFF·옛 기록은 켜짐만 끄고 구성은 유지.
+ * season 이 없는 스냅샷 = fallbackSeason(기록·공유 코드 = 시즌 1 — 만들 때의 결과 재현). 스냅샷 시즌의 선택만 바꾸고
+ * 다른 시즌 선택(off 에 함께 들어 있는 다른 시즌 id)은 남긴다 — 시즌을 오가도 각 시즌 설정이 유지된다.
+ */
+export function altarFromSnap(a, prev, fallbackSeason = ALTAR_SEASON_LEGACY) {
   const out = clone(prev || altarDefaults());
   out.on = !!(a && a.on);
-  if (a && a.floors) ALTAR_FLOORS.forEach((f) => {
-    const v = a.floors[f] || a.floors[String(f)];
-    const off = {};
-    (v && Array.isArray(v.off) ? v.off : []).forEach((id) => { if (+id > 0) off[+id] = true; });
-    out.floors[f] = { on: v ? v.on !== false : true, off };
-  });
+  if (a && a.floors) {
+    out.season = seasonOr(a.season, fallbackSeason);
+    const mine = seasonIdSet(out.season);
+    ALTAR_FLOORS.forEach((f) => {
+      const v = a.floors[f] || a.floors[String(f)];
+      const prevOff = (out.floors[f] && out.floors[f].off) || {};
+      const off = {};
+      Object.keys(prevOff).forEach((id) => { if (prevOff[id] && +id > 0 && !mine.has(+id)) off[+id] = true; });
+      (v && Array.isArray(v.off) ? v.off : []).forEach((id) => { if (+id > 0) off[+id] = true; });
+      out.floors[f] = { on: v ? v.on !== false : true, off };
+    });
+  }
+  if (!ALTAR_SEASON_FLOORS[out.season]) out.season = ALTAR_SEASON_CUR;
   normalizeAltarFloors(out.floors);
   return out;
 }
@@ -158,6 +173,7 @@ export function createStore(o = {}) {
     const a = readJSON(KEYS.altar);
     if (a) {
       altar.on = !!a.on;
+      altar.season = seasonOr(a.season, ALTAR_SEASON_CUR);     // season 없는 옛 저장(시즌 1 시절·구버전 화면) = 진행 중 시즌
       ALTAR_FLOORS.forEach((f) => { const v = a.floors && a.floors[f]; if (v) altar.floors[f] = { on: v.on !== false, off: (v.off && typeof v.off === 'object') ? v.off : {} }; });
       normalizeAltarFloors(altar.floors);
     }
@@ -177,7 +193,7 @@ export function createStore(o = {}) {
     if (altar.on) cond.forceProc = false;
     set({ altar, sync, tdmg, cond, ui: { ...state.ui, lang } }, { silent: true });
   }
-  const saveAltar = (altar) => writeJSON(KEYS.altar, { on: altar.on, floors: altar.floors });
+  const saveAltar = (altar) => writeJSON(KEYS.altar, { on: altar.on, season: altarSeasonOf(altar), floors: altar.floors });
   const saveSync = (sync) => writeJSON(KEYS.sync, normalizeSyncGroups(sync));
   const saveTdmg = (t) => writeJSON(KEYS.tdmg, { on: t.on, pct: t.pct, adv: t.adv, per: t.per, hits: t.hits });
 
@@ -206,7 +222,8 @@ export function createStore(o = {}) {
     if (Object.keys(locked).length) out.locked = locked;
     return out;
   }
-  function applySnap(s) {
+  /** opts.altarSeason: season 없는 제단 스냅샷의 시즌(기본 = 시즌 1 — 기록·공유 코드 재현). 초안은 init 이 넘긴다. */
+  function applySnap(s, { altarSeason = ALTAR_SEASON_LEGACY } = {}) {
     if (!s || !Array.isArray(s.team)) return false;          // 손상된 기록·초안은 무시(현재 상태 유지)
     const team0 = s.team.map((x) => (x ? promoteLegacySpec(clone(x)) : null));
     while (team0.length < 5) team0.push(null);
@@ -220,7 +237,7 @@ export function createStore(o = {}) {
       forceProc: !!s.forceProc, hp10: !!s.hp10, incomingOn: !!s.incomingOn,
     };
     if (s.incomingPct) cond.incomingPct = +s.incomingPct;
-    const altar = altarFromSnap(s.altar, state.altar);
+    const altar = altarFromSnap(s.altar, state.altar, altarSeason);
     if (altar.on) cond.forceProc = false;                       // 제단 ⇄ 확률 100% 상호 배제(v1 syncAltarLock)
     // v1 직접 계획(usePlan+plan) → 핀, v1 완전 수동(advOn+turnPlans) → 잠긴 턴. v2.1 pins/locked 가 있으면 그것이 우선.
     const { team, pins, locked } = adoptLegacyPlans(team0, { advOn: !!s.advOn, turnPlans: s.turnPlans, turns: cond.turns,
@@ -237,6 +254,7 @@ export function createStore(o = {}) {
   function saveDraft() {
     if (!state.draftReady) return false;
     // touched: v1 초안 모양 유지(= 잠긴 턴 목록). 읽을 때는 쓰지 않는다.
+    // 제단 시즌은 초안에 따로 싣지 않는다 — 같은 상태를 늘 함께 저장하는 woofia_altar(saveAltar)의 season 을 init 이 쓴다.
     return writeJSON(KEYS.draft, { v: 1, rec: state.activeRecId, snap: snapshot(), touched: Object.keys(state.locked).map(Number) });
   }
   function loadDraft() {
@@ -508,6 +526,13 @@ export function createStore(o = {}) {
       normalizeAltarFloors(a.floors);
       saveAltar(a); set({ altar: a });
     },
+    /** 시즌 바꾸기 — 층 켜짐·각 시즌의 점등 선택은 그대로 두고 어느 시즌 제단으로 계산할지만 바꾼다. */
+    setSeason(season) {
+      const sz = seasonOr(season, ALTAR_SEASON_CUR);
+      if (altarSeasonOf(state.altar) === sz) return;
+      const a = clone(state.altar); a.season = sz;
+      saveAltar(a); set({ altar: a });
+    },
     /** 제단 하나 체크/해제(v1 toggleAltarRow). → 켜짐(체크) 여부 */
     toggle(floor, id) {
       const a = clone(state.altar); const cfg = a.floors[floor]; if (!cfg) return null;
@@ -517,12 +542,13 @@ export function createStore(o = {}) {
     },
     apply(snapAltar) { const a = altarFromSnap(snapAltar, state.altar); saveAltar(a); set({ altar: a, cond: a.on ? { ...state.cond, forceProc: false } : state.cond }); },
     /**
-     * §9 쿨감 제단 스위치. on: 제단 사용 · 전 층 사용 · 별 제단 전부 점등 · 달 제단은 1012·1013 만 점등(사용자 APK '길드전 모드').
+     * §9 쿨감 제단 스위치. on: 제단 사용 · 전 층 사용 · 별 제단 전부 점등 · 달 제단은 확률 쿨 감소만 점등(사용자 APK '길드전 모드').
+     * season 기본 = 시즌 1(1012·1013 — 피드백 재현용), 시즌 2 = 1034.
      * off: 제단 사용만 끈다(구성은 남음 — setOn(false) 와 같다). → 이전 제단 상태(되돌리기: altar.restore(prev))
      */
-    quickCd(on) {
+    quickCd(on, season = ALTAR_SEASON_LEGACY) {
       const before = clone(state.altar);
-      const a = on ? quickCdAltar() : { ...clone(state.altar), on: false };
+      const a = on ? quickCdAltar(season) : { ...clone(state.altar), on: false };
       saveAltar(a);
       set({ altar: a, cond: a.on && state.cond.forceProc ? { ...state.cond, forceProc: false } : state.cond });
       return before;
@@ -533,6 +559,7 @@ export function createStore(o = {}) {
     restore(prev) {
       if (!prev || !prev.floors) return;
       const a = clone(prev);
+      a.season = seasonOr(a.season, ALTAR_SEASON_CUR);        // 상태 모양 객체 = season 이 늘 있다(없으면 진행 중 시즌)
       normalizeAltarFloors(a.floors);
       saveAltar(a);
       set({ altar: a, cond: a.on && state.cond.forceProc ? { ...state.cond, forceProc: false } : state.cond });
@@ -916,7 +943,8 @@ export function createStore(o = {}) {
     if (draft) {
       migrateSnapSync(draft.snap);
       set({ activeRecId: state.records.some((r) => r.id === draft.rec) ? draft.rec : null }, { silent: true });
-      applySnap(draft.snap);
+      // 초안 = 작업 중 상태: season 없는 제단은 woofia_altar 의 시즌(옛 저장 = 진행 중 시즌 — loadSideStates)으로 잇는다.
+      applySnap(draft.snap, { altarSeason: altarSeasonOf(state.altar) });
       out = { source: 'draft' };
     } else if (state.records.length) {
       const rec = state.records[0];

@@ -86,6 +86,8 @@ export function hitReceipt(d) {
   if (old.length) b.mul('taken', 'log.r.takenG', pctMult(old), { pct: sumv(old) }, old);
   if (p.length) b.mul('takenP', 'log.r.takenP', inc === incRaw ? pctMult(p) : (inc / (pctMult(g) * pctMult(old)) || 0), { pct: sumv(p) }, p);
   if ((d.takenEx || []).length) b.mul('takenEx', 'log.r.takenEx', Math.max(0, pctMult(d.takenEx)), { pct: sumv(d.takenEx) }, d.takenEx);
+  // 발동 스킬로 받는 데미지: 발동 타격에만 붙는 별도 곱(엔진 detail.takenTrig — 방탈출 시즌 2 별의 제단 426)
+  if ((d.takenTrig || []).length) b.mul('takenTrig', 'log.r.takenTrig', Math.max(0, pctMult(d.takenTrig)), { pct: sumv(d.takenTrig) }, d.takenTrig);
   if ((d.dotDealt || []).length) b.mul('dotDealt', 'log.r.dotDealt', pctMult(d.dotDealt), { pct: sumv(d.dotDealt) }, d.dotDealt);
   if ((d.dotTaken || []).length) b.mul('dotTaken', 'log.r.dotTaken', pctMult(d.dotTaken), { pct: sumv(d.dotTaken) }, d.dotTaken);
   if (d.elemMult && d.elemMult !== 1) b.mul('elem', d.elemMult > 1 ? 'log.r.elem.adv' : 'log.r.elem.dis', d.elemMult, { times: d.elemMult });
@@ -158,7 +160,7 @@ const CAT_OF = {
   base: 'atk', raw: 'atk', baseAtk: 'atk', atk: 'atk', flat: 'atk', atkTotal: 'atk',
   skill: 'skill', grant: 'skill',
   dealt: 'amp', eff: 'amp', effEx: 'amp', dotDealt: 'amp', atkPct: 'amp',
-  takenG: 'recv', taken: 'recv', takenP: 'recv', takenBig: 'recv', takenEx: 'recv', dotTaken: 'recv', sleep: 'recv', healRecv: 'recv', barRecv: 'recv', defend: 'recv',
+  takenG: 'recv', taken: 'recv', takenP: 'recv', takenBig: 'recv', takenEx: 'recv', takenTrig: 'recv', dotTaken: 'recv', sleep: 'recv', healRecv: 'recv', barRecv: 'recv', defend: 'recv',
   elem: 'elem',
 };
 export const categoryOf = (row) => (row.kind === 'diff' ? 'diff' : CAT_OF[row.id] || 'atk');

@@ -118,7 +118,7 @@ store.saveDraft() · store.records.{save, restore, remove, pin, lock, rename, im
 ### 스토어 API
 - `store.pins.set(turn, pos, act|null)` · `clearTurn(turn)` · `clearAll()` · `applyPreset(pos, name)`(모두 필살기·3턴마다·첫 필살기 당기기·필살기 직전 방어·간격 맞추기 → 핀 묶음, 되돌리기 토큰 반환) · `lockTurn(turn, seq)` · `unlockTurn(turn)` · `lockAllFromProbe(probe)`
 - `store.plan.setAssist(pos, on)` · `setKeepDef(pos, on)` · `assistAll(on)` (v1 `ult.assist`/`keepDef` 그대로 페이로드)
-- `store.altar.quickCd(on)` — on: altar.on=true, 전 층 on, 별 제단 전부 점등(off={}), 달 제단은 1012·1013만 점등(나머지 off). `store.altar.isQuickCd()` 로 표시 판정. off: altar.on=false.
+- `store.altar.quickCd(on, season = 1)` — on: altar.on=true, 전 층 on, 별 제단 전부 점등(off={}), 달 제단은 확률 쿨 감소만 점등(시즌 1 1012·1013 / 시즌 2 1034, 나머지 off). `store.altar.isQuickCd()` 로 표시 판정. off: altar.on=false. (2.6.1 제단 시즌은 src/core/README.md §store 참고)
 - `store.materialize(probeRulesOnly)` → `turnPlans`: 잠긴 턴은 그대로, 핀이 있는 턴은 규칙 프로브의 그 턴 순서에서 핀 칸만 덮어씀(추가 행동 슬롯은 프로브 그대로). 핀·잠금 없는 턴은 포함하지 않는다(규칙으로 자동 진행).
 - `store.buildCfg({mode})`: `mode:'rules'` = 핀·잠금 없이(1차 프로브용), `mode:'probe'|'run'` = materialize 결과 포함. 미리보기·실행은 **2단계**: rules 프로브 → materialize → probe/run.
 ### 스냅샷·코덱

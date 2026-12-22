@@ -48,6 +48,7 @@
  "log.r.takenG": "受到傷害",
  "log.r.takenP": "屬性受到傷害",
  "log.r.takenEx": "受到必殺技傷害",
+ "log.r.takenTrig": "受到觸發技傷害",
  "log.r.dotDealt": "持續傷害提升",
  "log.r.dotTaken": "受到持續傷害",
  "log.r.elem.adv": "屬性克制",

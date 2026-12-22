@@ -48,6 +48,7 @@
  "log.r.takenG": "Damage taken",
  "log.r.takenP": "Elemental Damage Taken",
  "log.r.takenEx": "Damage taken from EX Skills",
+ "log.r.takenTrig": "Damage taken from Triggered Skills",
  "log.r.dotDealt": "DoT damage increase",
  "log.r.dotTaken": "DoT Taken",
  "log.r.elem.adv": "Advantage",

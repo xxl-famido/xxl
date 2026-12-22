@@ -1,7 +1,7 @@
 // 전투 조건 — 아코디언 4개(반복·턴 / 적 / 받는 데미지 / 방탈출 제단) + 실행 버튼(진행 바로 변형). ARCHITECTURE §7 E.
 // 실행 함수는 ctx.run 으로 등록해 모바일 하단 바(runbar.js)가 같은 흐름을 쓴다. 진행 상태는 ctx.onRun(fn) 으로 흘린다.
 // 스토어 쓰기는 값이 실제로 바뀔 때만 한다(슬라이더 set → onChange → store → 구독 → set 되먹임 방지).
-import { COND_DEFAULTS, isDefault, summary } from '../core/plan.js';
+import { COND_DEFAULTS, ALTAR_SEASON_CUR, isDefault, summary } from '../core/plan.js';
 import { TDMG_DEFAULTS } from '../core/store.js';
 import { DUMMY_EL } from '../core/format.js';
 import { openAltar, loadAltars, altarCounts } from './altar.js';
@@ -31,7 +31,7 @@ export async function mount(host, ctx) {
   const capture = () => ({ cond: { ...S().cond }, tdmg: clone(S().tdmg), altar: clone(S().altar) });
   const restore = snap => {
     const a = snap.altar;
-    store.altar.apply({ on: a.on, floors: Object.fromEntries(Object.entries(a.floors).map(([f, v]) => [f, { on: v.on, off: Object.keys(v.off || {}).map(Number) }])) });
+    store.altar.apply({ on: a.on, season: a.season, floors: Object.fromEntries(Object.entries(a.floors).map(([f, v]) => [f, { on: v.on, off: Object.keys(v.off || {}).map(Number) }])) });
     store.tdmg.set({ ...snap.tdmg });
     store.cond.set({ ...snap.cond });
   };
@@ -174,7 +174,8 @@ export async function mount(host, ctx) {
       st.key === 'cond.tdmg.sum' ? t('tdmg.result', [st.vars.pct]) : st.key === 'cond.tdmg.sum.range' ? t('tdmg.result.range', [st.vars.min, st.vars.max]) : ''));
     const sa = summary.altar(s);
     setSum('altar', sa.key === 'cond.altar.sum.off' ? kv(t('cond.altar.sum.off'))
-      : cnt ? kv(t('cond.altar.sum.penalty', { n: cnt.penalty }), t('cond.altar.sum.buff', { n: cnt.buff }))
+      : cnt ? kv(cnt.season !== ALTAR_SEASON_CUR && t('cond.altar.sum.season', { n: cnt.season }),   // 지난 시즌으로 계산 중일 때만 시즌 표시
+        t('cond.altar.sum.penalty', { n: cnt.penalty }), t('cond.altar.sum.buff', { n: cnt.buff }))
         : kv(t('cond.altar.sum.floors', { n: sa.vars.floors })));
 
     // 변경 표식 — 기본값에서 바뀐 섹션만

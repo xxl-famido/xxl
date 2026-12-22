@@ -28,7 +28,10 @@ export async function mount(host, ctx) {
     const forced = c.forceProc ?? (m.runs === 1 && !!cur.forceProc);
     const elKey = +el ? DUMMY_EL[+el] : 'none';
     const elLabel = +el ? t(`element.${elKey}`) : t('element.none.long');
-    const altar = m.altar ? t('result.altar.on', { star: m.altar.star, moon: m.altar.moon }) : t('result.altar.off');
+    // 시즌이 실린 결과(2.6.1~)는 시즌을 함께 — 옛 결과(meta.altar.season 없음)는 예전 문구 그대로
+    const altar = !m.altar ? t('result.altar.off')
+      : m.altar.season ? t('result.altar.on.season', { season: m.altar.season, star: m.altar.star, moon: m.altar.moon })
+        : t('result.altar.on', { star: m.altar.star, moon: m.altar.moon });
     // 속성 이름만 속성색 노드로 끼운다 — 자리표시 문자로 번역문을 나눈 뒤 사이에 넣는다(언어별 어순 유지)
     const MARK = '';
     const [pre, ...rest] = t(forced ? 'result.when.forced' : 'result.when', { turns: m.turns, runs: m.runs, n: dummies, element: MARK, altar }).split(MARK);

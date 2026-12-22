@@ -53,6 +53,7 @@ STAT_HEAL_RECV = "heal_recv_pct"            # 받는 회복량 증가 (target si
 STAT_BAR_RECV = "bar_recv_pct"              # 받는 배리어 효과 증가 (수령자 side, beShieldBonus — 오렘 파1·다라완 파4 모두)
 STAT_TYPE_ADV_DMG = "type_adv_dmg_pct"      # 속성 상성 추가뎀 증폭 (제토: 상성 우위일 때만 상성 초과분 +x%)
 STAT_DMG_TAKEN_EX = "dmg_taken_ex_pct"      # 필살기(EX 액션) 피격에만 걸리는 받뎀 (길드 제단 401: 보스 필살기 피격 -75%)
+STAT_DMG_TAKEN_TRIG = "dmg_taken_trig_pct"  # 발동(트리거 액션) 피격에만 걸리는 받뎀 (길드 제단 시즌 2 426: 보스 발동 스킬 피격 -75%)
 STAT_DMG_TAKEN_FLAT = "dmg_taken_flat"      # 열상(코드B 황혼 연사): 대상이 데미지를 받을 때마다(타격·지속 틱 1회당) 부여자
                                             #   기초 ATK N% 고정 데미지 추가. Buff.value = 부여 시점에 고정된 데미지 값
 STAT_DMG_TAKEN_BIG = "dmg_taken_big_pct"      # 큰 피격 받뎀: 이번 피격 데미지가 자신 최대 HP의 Effect.big_hit_pct% 보다 클 때만 곱하는

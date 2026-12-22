@@ -111,6 +111,7 @@ STAT_KR_LABEL: dict[str, str] = {
     "heal_recv_pct": "받는회복",
     "bar_recv_pct": "받는배리어",
     "dmg_taken_ex_pct": "필살기 받는딜",
+    "dmg_taken_trig_pct": "발동 받는딜",
     "dmg_taken_big_pct": "큰 피격 받는딜",
     "dmg_taken_flat": "열상",
     "lifesteal_pct": "흡혈",

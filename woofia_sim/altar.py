@@ -1,48 +1,68 @@
-"""길드전 방탈출(시즌1, 맵 111/112/113) 제단(祭壇) 효과 → 엔진 Effect 매핑.
+"""길드전 방탈출 제단(祭壇) 효과 → 엔진 Effect 매핑 (시즌별 층 배치).
 
-제단은 게임 오브젝트 Id(별 401~422 · 달 1001~1022) 24개가 층별로 고정 배치된 데이터라,
-캐릭터 스킬처럼 영문 설명문을 파서(effects.py)에 태우지 않고 **Id → Effect 생성 테이블**로
-명시 매핑한다(제단 문구는 ``Boss(es)`` / ``a Buddy`` 등 문법이 달라 정규식을 오염시킨다).
+제단은 게임 오브젝트 Id 가 층별로 고정 배치된 데이터라, 캐릭터 스킬처럼 영문 설명문을 파서(effects.py)에
+태우지 않고 **Id → Effect 생성 테이블**로 명시 매핑한다(제단 문구는 ``Boss(es)`` / ``a Buddy`` 등 문법이 달라
+정규식을 오염시킨다).
 
-적용 규칙(사용자 확정, 2026-09-22):
+시즌(층 배치가 시즌마다 통째로 바뀐다 — Id 범위가 겹치지 않아 한 테이블에 둔다):
+  - 시즌 1(2026-08-26~12-02, 맵 111/112/113, BD202609091356): 별 401·402·413~417·406~410, 달 1011~1022.
+  - 시즌 2(2026-12-16~, 맵 121/122/123, BD202612171419): 별 423~434, 달 1023~1034.
+  cfg 에 ``season`` 이 없으면 시즌 1(옛 기록·공유 코드·구버전 화면 재현). 새 화면은 항상 season 을 싣는다.
+
+적용 규칙(사용자 확정, 2026-09-22 — 시즌 2 도 층 구조가 같아 그대로 쓴다):
   - **층 누적**: 2층 전투 = 1·2층 제단, 3층 전투 = 1·2·3층 제단이 전부 걸린다.
-  - **중복 합산**: 같은 효과가 여러 층에 있으면(6206 배리어+25% 2·3층, 6208 치료+25% 2·3층,
-    별 치료-75% 1·2층) 전부 더한다(1회 아님).
-  - 별 제단(페널티) = 체크(부숨)하면 **미적용**, 해제된 것이 걸린다.
-    달 제단(축복) = 체크(열음)한 것이 걸린다. → UI cfg의 ``off`` 의미가 두 종류에서 반대.
+  - **중복 합산**: 같은 효과가 여러 층에 있으면 전부 더한다(1회 아님).
+  - 별 제단(페널티) = 체크(점등)하면 **미적용**, 해제된 것이 걸린다.
+    달 제단(축복) = 체크(점등)한 것이 걸린다. → UI cfg의 ``off`` 의미가 두 종류에서 반대.
   - 층 OFF면 그 층 제단은 종류 불문 전부 미적용. 켜진 층은 1..N 접두 구간(UI 규칙과 동일하게 정규화).
 
-데이터 출처: mining/results/altar_by_floor.json (BD202609091356, sectionhunk 실배치 24/24 일치).
+데이터 출처: 시즌 1 = mining/results/altar_by_floor.json(sectionhunk 실배치 24/24 일치),
+시즌 2 = mining/results/altar_by_floor_s2.json(probe_altar_season2.py — CDN 문자표 5언어 24/24 일치).
 """
 from __future__ import annotations
 
 from .effects import (
     BUFF, CD_MOD, DAMAGE, DEBUFF, HEAL, TRIGGER, Effect,
-    STAT_ATK, STAT_BAR_RECV, STAT_DMG_DEALT, STAT_DMG_TAKEN, STAT_DMG_TAKEN_EX,
-    STAT_DOT_TAKEN, STAT_EX_EFFECT, STAT_HEAL_RECV,
+    STAT_ATK, STAT_BAR_RECV, STAT_BASIC_DMG_DEALT, STAT_DMG_DEALT, STAT_DMG_TAKEN, STAT_DMG_TAKEN_EX,
+    STAT_DMG_TAKEN_TRIG, STAT_DOT_TAKEN, STAT_EX_EFFECT, STAT_HEAL_RECV, STAT_TRIGGERED_EFFECT,
 )
 
 ALTAR_OWNER = 0                 # 캐릭터가 아닌 출처 — 드릴다운은 아이콘 없이 스킬명(라벨)만 표시
-ALTAR_BUILD = "BD202609091356"  # 매핑 기준 빌드(0909). 배치가 바뀌면 FLOORS·dashboard/altars.json 동시 갱신
+LEGACY_SEASON = 1               # cfg 에 season 이 없을 때(옛 기록·공유 코드·구버전 화면)
+CURRENT_SEASON = 2              # 진행 중인 시즌 — 새 화면의 기본
+SEASON_BUILD: dict[int, str] = {1: "BD202609091356", 2: "BD202612171419"}   # 매핑 기준 빌드
 
-# 층별 실배치 (dashboard/altars.json 과 동일해야 한다 — tests/test_altar.py 가 대조)
-FLOORS: dict[int, dict[str, list[int]]] = {
-    1: {"star": [401, 402, 413], "moon": [1011, 1012, 1013]},
-    2: {"star": [414, 415, 416, 417], "moon": [1014, 1015, 1016, 1017]},
-    3: {"star": [406, 407, 408, 409, 410], "moon": [1018, 1019, 1020, 1021, 1022]},
+# 시즌별 층 실배치 (dashboard_v2/altars.json 과 동일해야 한다 — tests/test_altar.py 가 대조)
+SEASON_FLOORS: dict[int, dict[int, dict[str, list[int]]]] = {
+    1: {
+        1: {"star": [401, 402, 413], "moon": [1011, 1012, 1013]},
+        2: {"star": [414, 415, 416, 417], "moon": [1014, 1015, 1016, 1017]},
+        3: {"star": [406, 407, 408, 409, 410], "moon": [1018, 1019, 1020, 1021, 1022]},
+    },
+    2: {
+        1: {"star": [423, 424, 425], "moon": [1023, 1024, 1025]},
+        2: {"star": [426, 427, 428, 429], "moon": [1026, 1027, 1028, 1029]},
+        3: {"star": [430, 431, 432, 433, 434], "moon": [1030, 1031, 1032, 1033, 1034]},
+    },
 }
-STAR_IDS: frozenset[int] = frozenset(i for f in FLOORS.values() for i in f["star"])
-MOON_IDS: frozenset[int] = frozenset(i for f in FLOORS.values() for i in f["moon"])
-FLOOR_OF: dict[int, int] = {i: fl for fl, f in FLOORS.items() for i in f["star"] + f["moon"]}
+FLOORS = SEASON_FLOORS[LEGACY_SEASON]   # 호환 별칭(시즌 1) — 구버전 화면 dashboard/altars.json 과 같은 배치
+STAR_IDS: frozenset[int] = frozenset(i for fl in SEASON_FLOORS.values() for f in fl.values() for i in f["star"])
+MOON_IDS: frozenset[int] = frozenset(i for fl in SEASON_FLOORS.values() for f in fl.values() for i in f["moon"])
+FLOOR_OF: dict[int, int] = {i: n for fl in SEASON_FLOORS.values() for n, f in fl.items() for i in f["star"] + f["moon"]}
+SEASON_OF: dict[int, int] = {i: s for s, fl in SEASON_FLOORS.items() for f in fl.values() for i in f["star"] + f["moon"]}
 
 # 킷 수준(전투 시작 전) 적용 — "필살기 최대 CD +N턴". 로테이션 자동 생성·초기 충전(게이지 0)에 같이 반영
 MAX_CD_PLUS: dict[int, int] = {402: 1}
 
-_ELEMENT_OF_STAR = {406: 1, 407: 2, 408: 3, 409: 4, 410: 5}   # 불·물·나무·빛·어둠
-_EL_KR = {1: "불", 2: "물", 3: "나무", 4: "빛", 5: "어둠"}
+# 보스 속성별 피격 -75% (불·물·나무·빛·어둠)
+_ELEMENT_OF_STAR = {406: 1, 407: 2, 408: 3, 409: 4, 410: 5,
+                    423: 1, 424: 2, 425: 3, 427: 4, 428: 5}
+# 트리거형 제단 중 특정 직업에게만 붙는 것("플레이어 측이 수호형 캐릭터 획득: …") — engine.CLASS_ID 키
+TRIGGER_CLASS: dict[int, str] = {1032: "tank"}
 
 # 드릴다운(버프 출처)에 보이는 라벨. 층은 라벨에 넣어 2·3층 중복분이 구분되게 한다.
 LABEL_KR: dict[int, str] = {
+    # 시즌 1
     401: "별 제단 1층 · 보스 필살기 피격 -75%",
     402: "별 제단 1층 · 아군 필살기 최대 CD +1",
     413: "별 제단 1층 · 아군 받는 치료 -75%",
@@ -67,6 +87,31 @@ LABEL_KR: dict[int, str] = {
     1020: "달 제단 3층 · 공격 시 50% 배리어 100% 데미지",
     1021: "달 제단 3층 · 아군 받는 지속딜 -25%",
     1022: "달 제단 3층 · 아군 받는 치료·지속치료 +25%",
+    # 시즌 2
+    423: "별 제단 1층 · 보스 불속성 피격 -75%",
+    424: "별 제단 1층 · 보스 물속성 피격 -75%",
+    425: "별 제단 1층 · 보스 나무속성 피격 -75%",
+    426: "별 제단 2층 · 보스 발동 스킬 피격 -75%",
+    427: "별 제단 2층 · 보스 빛속성 피격 -75%",
+    428: "별 제단 2층 · 보스 어둠속성 피격 -75%",
+    429: "별 제단 2층 · 보스 ATK +100%",
+    430: "별 제단 3층 · 아군 받는 치료 -75%",
+    431: "별 제단 3층 · 아군 받는 지속딜 +50%",
+    432: "별 제단 3층 · 보스 주는 데미지 +35%",
+    433: "별 제단 3층 · 아군 받는 데미지 +35%",
+    434: "별 제단 3층 · 보스 필살기 피격 -75%",
+    1023: "달 제단 1층 · 아군 주는 데미지 +15%",
+    1024: "달 제단 1층 · 치료형·보조형 ATK +25%",
+    1025: "달 제단 1층 · 전사형·방해형 ATK +25%",
+    1026: "달 제단 2층 · 아군 발동 스킬 효과 +25%",
+    1027: "달 제단 2층 · 아군 ATK +25%",
+    1028: "달 제단 2층 · 아군 받는 지속딜 -25%",
+    1029: "달 제단 2층 · 아군 받는 치료·지속치료 +25%",
+    1030: "달 제단 3층 · 아군 보통 공격 데미지 +25%",
+    1031: "달 제단 3층 · 아군 받는 배리어 +25%",
+    1032: "달 제단 3층 · 수호형 피격 시 50% 최대HP 15% 자힐",
+    1033: "달 제단 3층 · 공격 시 50% 배리어 100% 데미지",
+    1034: "달 제단 3층 · 행동 시 30% 자신 필살 CD -1",
 }
 
 
@@ -91,69 +136,102 @@ def altar_effects(aid: int) -> list[Effect]:
     if aid not in LABEL_KR:
         raise ValueError(f"unknown altar id {aid}")
     lab = LABEL_KR[aid]
-    if aid == 401:      # 보스 측이 필살기 공격을 받을 때 받는 데미지 -75% (EX 액션 한정 받뎀 채널)
+    if aid in (401, 434):   # 보스 측이 필살기 공격을 받을 때 받는 데미지 -75% (EX 액션 한정 받뎀 채널)
         return [_stat(DEBUFF, "all_enemies", STAT_DMG_TAKEN_EX, -75, aid)]
+    if aid == 426:      # 보스 측이 받는 발동 스킬 데미지 -75% (트리거 액션 한정 받뎀 채널)
+        return [_stat(DEBUFF, "all_enemies", STAT_DMG_TAKEN_TRIG, -75, aid)]
     if aid == 402:      # 아군 필살기 최대 CD +1 → harness(run_team)에서 kit.fatal.cd 에 반영
         return []
-    if aid in (413, 417):   # 아군 받는 치료 -75% (1·2층 합산 = -150% → 엔진이 0 하한)
+    if aid in (413, 417, 430):   # 아군 받는 치료 -75% (시즌 1 은 1·2층 합산 = -150% → 엔진이 0 하한)
         return [_stat(BUFF, "allies", STAT_HEAL_RECV, -75, aid)]
-    if aid == 414:      # 보스 ATK +100% — 피격 데미지 모드에서 피격량 ×2 (ATK 비례)
+    if aid in (414, 429):   # 보스 ATK +100% — 피격 데미지 모드에서 피격량 ×2 (ATK 비례)
         return [_stat(BUFF, "all_enemies", STAT_ATK, 100, aid)]
-    if aid == 415:      # 보스 주는 데미지 +35% — 피격 데미지 모드에서만 의미
+    if aid in (415, 432):   # 보스 주는 데미지 +35% — 피격 데미지 모드에서만 의미
         return [_stat(BUFF, "all_enemies", STAT_DMG_DEALT, 35, aid)]
-    if aid == 416:      # 아군 받는 데미지 +35% — 피격 데미지 모드에서만 의미
+    if aid in (416, 433):   # 아군 받는 데미지 +35% — 피격 데미지 모드에서만 의미
         return [_stat(DEBUFF, "allies", STAT_DMG_TAKEN, 35, aid)]
+    if aid == 431:      # 아군 받는 지속 데미지 +50% — 이 시뮬의 적은 지속 데미지를 주지 않아 결과 영향 없음
+        return [_stat(DEBUFF, "allies", STAT_DOT_TAKEN, 50, aid)]
     if aid in _ELEMENT_OF_STAR:   # 보스 속성별 피격 -75% (공격자 속성이 맞을 때만, 곱연산 채널)
         return [_stat(DEBUFF, "all_enemies", STAT_DMG_TAKEN, -75, aid, element=_ELEMENT_OF_STAR[aid])]
     if aid == 1011:
         return [_stat(BUFF, "allies", STAT_EX_EFFECT, 25, aid)]
-    if aid == 1012:     # 행동 시 30% → 자신 현재 필살 CD -1
+    if aid in (1012, 1034):   # 행동 시 30% → 자신 현재 필살 CD -1
         return [_trigger("on_action", 30, aid,
                          Effect(CD_MOD, lab, target="self", magnitude=-1, owner=ALTAR_OWNER, src_skill=lab))]
     if aid == 1013:     # 필살 시 30% → 자신 현재 필살 CD -3
         return [_trigger("on_ex", 30, aid,
                          Effect(CD_MOD, lab, target="self", magnitude=-3, owner=ALTAR_OWNER, src_skill=lab))]
-    if aid in (1014, 1019):
+    if aid in (1014, 1019, 1031):
         return [_stat(BUFF, "allies", STAT_BAR_RECV, 25, aid)]
-    if aid in (1015, 1022):   # 받는 치료 +25% + 받는 지속치료 +25% — 엔진은 HoT도 같은 채널(설치 시점 recv)
+    if aid in (1015, 1022, 1029):   # 받는 치료 +25% + 받는 지속치료 +25% — 엔진은 HoT도 같은 채널(설치 시점 recv)
         return [_stat(BUFF, "allies", STAT_HEAL_RECV, 25, aid)]
-    if aid == 1016:
+    if aid in (1016, 1024):
         return [_stat(BUFF, "allies_healer", STAT_ATK, 25, aid),
                 _stat(BUFF, "allies_support", STAT_ATK, 25, aid)]
     if aid == 1017:     # 행동 시 30% → 자신 최대HP 15% 자힐
         return [_trigger("on_action", 30, aid,
                          Effect(HEAL, lab, target="self", magnitude=15, of_max_hp=True,
                                 owner=ALTAR_OWNER, src_skill=lab))]
-    if aid == 1018:
+    if aid in (1018, 1025):
         return [_stat(BUFF, "allies_fighter", STAT_ATK, 25, aid),
                 _stat(BUFF, "allies_vandal", STAT_ATK, 25, aid)]
-    if aid == 1020:     # 공격 시 50% → 자신 배리어 수치 100%만큼 현재 목표물에 데미지 (다라완과 같은 채널)
+    if aid in (1020, 1033):   # 공격 시 50% → 자신 배리어 수치 100%만큼 현재 목표물에 데미지 (다라완과 같은 채널)
         return [_trigger("on_attack", 50, aid,
                          Effect(DAMAGE, lab, target="target", magnitude=100, of_barrier=True,
                                 owner=ALTAR_OWNER, src_skill=lab))]
-    if aid == 1021:
+    if aid in (1021, 1028):   # 아군 받는 지속 데미지 -25% — 이 시뮬의 적은 지속 데미지를 주지 않아 결과 영향 없음
         return [_stat(BUFF, "allies", STAT_DOT_TAKEN, -25, aid)]
+    if aid == 1023:     # 아군 주는 데미지 +15%
+        return [_stat(BUFF, "allies", STAT_DMG_DEALT, 15, aid)]
+    if aid == 1026:     # 아군 발동 스킬 효과(트리거 스킬 효과) +25%
+        return [_stat(BUFF, "allies", STAT_TRIGGERED_EFFECT, 25, aid)]
+    if aid == 1027:     # 아군 ATK +25% (ATK% 채널 — 기초 ATK% 아님)
+        return [_stat(BUFF, "allies", STAT_ATK, 25, aid)]
+    if aid == 1030:     # 아군 보통 공격 데미지 +25%
+        return [_stat(BUFF, "allies", STAT_BASIC_DMG_DEALT, 25, aid)]
+    if aid == 1032:     # 수호형: 공격을 받을 때 50% → 자신 최대HP 15% 자힐 (설치 대상 = TRIGGER_CLASS, 피격 모드에서만)
+        return [_trigger("on_attacked", 50, aid,
+                         Effect(HEAL, lab, target="self", magnitude=15, of_max_hp=True,
+                                owner=ALTAR_OWNER, src_skill=lab))]
     raise ValueError(f"altar {aid} has no effect mapping")   # LABEL_KR 에 있는데 분기가 없으면 버그
+
+
+def altar_season(cfg: dict | None) -> int | None:
+    """cfg.altar 의 시즌. 없으면 LEGACY_SEASON(옛 기록 재현), 모르는 값이면 None(제단 미적용)."""
+    if not isinstance(cfg, dict):
+        return None
+    raw = cfg.get("season", LEGACY_SEASON)
+    try:
+        season = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return season if season in SEASON_FLOORS else None
 
 
 def resolve_altars(cfg: dict | None) -> list[int]:
     """UI cfg → 이번 전투에 걸리는 제단 Id 목록(정렬).
 
-    cfg = ``{"on": bool, "floors": {"1": {"on": bool, "off": [id, ...]}, "2": ..., "3": ...}}``
+    cfg = ``{"on": bool, "season": 1|2, "floors": {"1": {"on": bool, "off": [id, ...]}, "2": ..., "3": ...}}``
+      - ``season`` 이 없으면 시즌 1(옛 기록·공유 코드·구버전 화면). 모르는 시즌이면 빈 목록.
       - ``off`` = 그 층에서 체크를 **해제**한 제단. 별은 해제 = 서 있음 = 페널티 적용,
-        달은 해제 = 안 열음 = 축복 미적용.
+        달은 해제 = 안 열음 = 축복 미적용. 다른 시즌 Id 는 무시한다(시즌을 바꿔도 각 시즌 선택이 남는 UI 저장 형식).
       - 층 키가 없으면 그 층은 ON·전부 체크(=별 전부 부숨, 달 전부 열음)로 본다.
       - 켜진 층은 1..N 접두 구간으로 정규화한다(UI 규칙: 아래층 OFF면 위층도 OFF).
     on 이 아니거나 형식이 틀리면 빈 목록(=제단 미사용, 기존 결과 불변).
     """
     if not isinstance(cfg, dict) or not cfg.get("on"):
         return []
+    season = altar_season(cfg)
+    if season is None:
+        return []
+    floors = SEASON_FLOORS[season]
     floors_cfg = cfg.get("floors")
     if not isinstance(floors_cfg, dict):
         floors_cfg = {}
     active: list[int] = []
     open_chain = True
-    for fl in sorted(FLOORS):
+    for fl in sorted(floors):
         fc = floors_cfg.get(str(fl), floors_cfg.get(fl))
         fc = fc if isinstance(fc, dict) else {}
         floor_on = open_chain and (fc.get("on", True) is not False)
@@ -169,8 +247,8 @@ def resolve_altars(cfg: dict | None) -> list[int]:
                 off.add(int(x))
             except (TypeError, ValueError):
                 continue
-        active.extend(i for i in FLOORS[fl]["star"] if i in off)        # 해제된 별 = 페널티 적용
-        active.extend(i for i in FLOORS[fl]["moon"] if i not in off)    # 체크된 달 = 축복 적용
+        active.extend(i for i in floors[fl]["star"] if i in off)        # 해제된 별 = 페널티 적용
+        active.extend(i for i in floors[fl]["moon"] if i not in off)    # 체크된 달 = 축복 적용
     return sorted(active)
 
 
@@ -247,9 +325,12 @@ def parse_sync_groups(raw: object, positions: list[int]) -> list[dict]:
     return groups
 
 
-def summarize(active: list[int]) -> dict:
-    """결과 meta 용 요약 — UI 표시(별 n · 달 m)와 재현용 Id 목록."""
-    return {"active": list(active),
+def summarize(active: list[int], season: int | None = None) -> dict:
+    """결과 meta 용 요약 — UI 표시(시즌 · 별 n · 달 m)와 재현용 Id 목록.
+    season 을 안 주면 Id 로 판정한다(제단 Id 는 시즌끼리 겹치지 않는다)."""
+    if season is None:
+        season = next((SEASON_OF[i] for i in active if i in SEASON_OF), LEGACY_SEASON)
+    return {"active": list(active), "season": season,
             "star": sum(1 for i in active if i in STAR_IDS),
             "moon": sum(1 for i in active if i in MOON_IDS),
             "floors": sorted({FLOOR_OF[i] for i in active if i in FLOOR_OF})}

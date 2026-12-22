@@ -100,6 +100,7 @@ function makeCtx() {
     },
     altar402(st) {
       st.altar.setOn(true); st.altar.setFloor(1, true);
+      if (st.altar.setSeason) st.altar.setSeason(1);   // 402(최대 CD +1)는 시즌 1 1층 제단 — 사례는 시즌 1 시절(2.6.1 부터 새 상태 기본 = 시즌 2)
       const off = () => (st.get().altar.floors[1].off || {});
       if (!off()[402]) st.altar.toggle(1, 402);
       [1012, 1013].forEach((id) => { if (!off()[id]) st.altar.toggle(1, id); });
