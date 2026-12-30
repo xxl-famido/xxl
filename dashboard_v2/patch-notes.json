@@ -2,6 +2,81 @@
  "_comment": "패치 히스토리. 최신이 위. 원문은 tools/redesign/patch_notes_src/*.json, build_patch_notes.py 로 생성 — 이 파일을 직접 고치지 말 것. 버전 규칙: 동료 추가 = 메이저 x.y(펼침·히어로), 그 사이 = 패치 x.y.z(접힘, 최신이면 펼침). cat: new|balance|fix|qol. text/details[] 는 {kr,en,ja,zh,zhs}. items[].chars = 인라인 얼굴.",
  "releases": [
   {
+   "version": "2.7",
+   "date": "2026-12-30",
+   "highlight": true,
+   "char": 10450,
+   "charName": {
+    "kr": "북경 특사 클라우스",
+    "en": "Winter Envoy Klaus",
+    "ja": "北境特使クラウス",
+    "zh": "北境特使克勞斯",
+    "zhs": "北境特使克劳斯"
+   },
+   "skill": true,
+   "title": {
+    "kr": "신규 동료 ‘북경 특사 클라우스’ 추가",
+    "en": "New companion ‘Winter Envoy Klaus’",
+    "ja": "新しい仲間「北境特使クラウス」を追加",
+    "zh": "新增夥伴「北境特使克勞斯」",
+    "zhs": "新增伙伴「北境特使克劳斯」"
+   },
+   "items": [
+    {
+     "cat": "new",
+     "text": {
+      "kr": "신규 동료 ‘북경 특사 클라우스’가 추가되었습니다. 적에게 ‘나쁜 아이 명단’, 다른 아군에게 ‘착한 아이 도장’을 모아 필살기 때 중첩 수만큼 적 전체의 받는 데미지와 아군 전체의 주는 데미지를 올리고, ‘선물 룰렛’ 중첩 수에 따라 다른 선물을 더해 주는 빛속성 보조입니다.",
+      "en": "Added new companion ‘Winter Envoy Klaus’ — a Light-element Support who collects ‘Naughty List’ on enemies and ‘Good Kid Stamp’ on other allies, turns them on each EX Skill into damage taken for all enemies and damage dealt for the whole team, and adds a different gift depending on the ‘Gift Roulette’ stack count.",
+      "ja": "新しい仲間「北境特使クラウス」を追加しました。敵に「悪い子リスト」、ほかの味方に「良い子スタンプ」を貯め、必殺技の時に層数分だけ敵全体の被ダメージと味方全体の与ダメージを増加させ、「プレゼントルーレット」の層数に応じて別の効果も加える光属性の支援です。",
+      "zh": "新增夥伴「北境特使克勞斯」。在敵人身上累積「壞孩子名單」、在其他夥伴身上累積「好孩子印章」，必殺時依層數提升敵方全體受到的傷害與我方全體造成的傷害，並依「禮物轉盤」層數追加不同效果的光屬性輔助。",
+      "zhs": "新增伙伴「北境特使克劳斯」。在敌人身上累积「坏孩子名单」、在其他伙伴身上累积「好孩子印章」，必杀时依层数提升敌方全体受到的伤害与我方全体造成的伤害，并依「礼物转盘」层数追加不同效果的光属性辅助。"
+     },
+     "details": [
+      {
+       "kr": "‘나쁜 아이 명단’은 적 한 명당, ‘착한 아이 도장’은 아군 한 명당 최대 15중첩으로 계산합니다. 스킬 설명에는 ‘착한 아이 도장’의 최대 중첩이 적혀 있지 않습니다.",
+       "en": "‘Naughty List’ is counted up to 15 stacks per enemy and ‘Good Kid Stamp’ up to 15 stacks per ally. The skill text does not state a maximum for ‘Good Kid Stamp’.",
+       "ja": "「悪い子リスト」は敵1体につき、「良い子スタンプ」は味方1人につき最大15層で計算します。スキル説明には「良い子スタンプ」の最大層数が書かれていません。",
+       "zh": "「壞孩子名單」以每名敵人、「好孩子印章」以每名夥伴最多 15 層計算。技能說明未標示「好孩子印章」的最大層數。",
+       "zhs": "「坏孩子名单」以每名敌人、「好孩子印章」以每名伙伴最多 15 层计算。技能说明未标示「好孩子印章」的最大层数。"
+      },
+      {
+       "kr": "‘선물 룰렛’은 다른 아군이 공격하면 1중첩 늘고 방어하면 1중첩 줄어듭니다. 필살기 때 정확히 그 중첩 수에 해당하는 효과 하나만 발동합니다.",
+       "en": "‘Gift Roulette’ gains 1 stack when another ally attacks and loses 1 stack when another ally defends. On EX Skill, only the one effect that matches the exact stack count triggers.",
+       "ja": "「プレゼントルーレット」はほかの味方が攻撃すると1層増え、防御すると1層減ります。必殺技の時は、ちょうどその層数に当たる効果1つだけが誘発します。",
+       "zh": "「禮物轉盤」在其他夥伴攻擊時增加 1 層，防禦時減少 1 層。必殺時只觸發與當下層數完全相符的一個效果。",
+       "zhs": "「礼物转盘」在其他伙伴攻击时增加 1 层，防御时减少 1 层。必杀时只触发与当下层数完全相符的一个效果。"
+      },
+      {
+       "kr": "‘랜덤 목표물’은 살아 있는 적 중 한 명을 무작위로 고릅니다. 조롱 상태인 적이 있으면 그 적을 고릅니다.",
+       "en": "‘Random enemy target’ picks one living enemy at random. If an enemy has Taunt, that enemy is picked.",
+       "ja": "「ランダムな敵対象」は生存している敵から1体を無作為に選びます。「ターゲット集中」状態の敵がいればその敵を選びます。",
+       "zh": "「隨機目標」會從存活的敵人中隨機選出一名。若有處於嘲諷狀態的敵人，則選擇該敵人。",
+       "zhs": "「随机目标」会从存活的敌人中随机选出一名。若有处于嘲讽状态的敌人，则选择该敌人。"
+      }
+     ]
+    },
+    {
+     "cat": "fix",
+     "text": {
+      "kr": "‘중첩 수 = N중첩일 때’로 적힌 보통 공격·필살기·방어 시 효과는 정확히 N중첩일 때만 발동합니다.",
+      "en": "Effects on Basic Attack, EX Skill or Defend written as ‘= N stack(s)’ now trigger only at exactly N stacks.",
+      "ja": "「層数＝N層の場合」と書かれた通常攻撃・必殺技・防御時の効果は、ちょうどN層の時だけ誘発します。",
+      "zh": "標示為「層數＝N層時」的普攻・必殺・防禦時效果，只在剛好 N 層時觸發。",
+      "zhs": "标示为「层数＝N层时」的普攻・必杀・防御时效果，只在刚好 N 层时触发。"
+     },
+     "details": [
+      {
+       "kr": "N중첩을 넘은 상태에서는 발동하지 않습니다.",
+       "en": "They do not trigger while the count is above N.",
+       "ja": "N層を超えている間は誘発しません。",
+       "zh": "超過 N 層時不會觸發。",
+       "zhs": "超过 N 层时不会触发。"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "version": "2.6.1",
    "date": "2026-12-22",
    "highlight": false,

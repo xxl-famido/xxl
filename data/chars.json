@@ -859,5 +859,20 @@
   "name_cn": "華格",
   "name_sc": "华格",
   "name_ja": "ウォーカー"
+ },
+ "10450": {
+  "id": 10450,
+  "name_en": "Winter Envoy Klaus",
+  "name_kr": "북경 특사 클라우스",
+  "feature": "",
+  "rarity": 4,
+  "class": 4,
+  "element": 4,
+  "baseATK": 574,
+  "baseHP": 2875,
+  "hasRune": true,
+  "name_cn": "北境特使克勞斯",
+  "name_sc": "北境特使克劳斯",
+  "name_ja": "北境特使クラウス"
  }
 }

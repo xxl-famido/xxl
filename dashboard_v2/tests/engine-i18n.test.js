@@ -113,3 +113,19 @@ test('kr: 발동 받는딜 → 용어집 문구(발동 스킬로 받는 데미�
   await i18n.ready;
   assert.equal(i18n.translateEngine('발동 받는딜 -75%'), '발동 스킬로 받는 데미지 -75%');
 });
+
+// 클라우스(10450): 명단·도장·룰렛 스택명(게임 원문 번역) — 부여·감소·양쪽 제거 로그 줄이 en/ja/zh 에서 한글 없이 옮겨진다.
+const KLAUS_LINES = ['적 2명 나쁜 아이 명단 +4중첩', '자신 제외 아군 착한 아이 도장 +2중첩', '인접 동료 착한 아이 도장 +1중첩',
+  '자신 선물 룰렛 +2중첩', '선물 룰렛 -1중첩', '아군 전체 나쁜 아이 명단·착한 아이 도장 제거'];
+const KLAUS_NAMES = { en: ['Naughty List', 'Good Kid Stamp', 'Gift Roulette'], ja: ['悪い子リスト', '良い子スタンプ', 'プレゼントルーレット'], zh: ['壞孩子名單', '好孩子印章', '禮物轉盤'] };
+for (const lang of ['en', 'ja', 'zh']) {
+  test(`클라우스 스택 줄 조각 → ${lang} 한글 잔여 없음`, async () => {
+    const i18n = createI18n({ lang, dicts, storage: null, dev: false });
+    await i18n.ready;
+    for (const s of KLAUS_LINES) {
+      const out = i18n.translateEngine(s);
+      assert.ok(!HANGUL.test(out), `${lang}: '${s}' → '${out}'`);
+    }
+    assert.deepEqual(['나쁜 아이 명단', '착한 아이 도장', '선물 룰렛'].map((s) => i18n.translateEngine(s)), KLAUS_NAMES[lang]);
+  });
+}

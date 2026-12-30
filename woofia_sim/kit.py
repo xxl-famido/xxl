@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
-from .effects import BUFF, MARKER, STAT_EX_EFFECT, TRIGGER, Effect, parse_skill_level
+from .effects import BUFF, MARKER, STACK, STAT_EX_EFFECT, TRIGGER, Effect, parse_skill_level
 from .stats import (
     Investment,
     can_unlock_rune,
@@ -93,7 +93,26 @@ def _reaper_follow_data(effects: list[Effect]) -> list[Effect]:
     return out
 
 
-DATA_TREE_FIXES = {(10445, "passive2"): _reaper_follow_data}
+# 클라우스(10450) 스택의 상한 — 상태 정의 데이터 값. 설명문은 【착한 아이 도장】의 상한을 적지 않고, 【나쁜 아이 명단】도
+# 도장 패시브·파5 줄에는 상한이 없다. 그대로 두면 파서의 '상한 미표기 = 준 만큼' 규칙이 1~4중첩에서 막는다.
+KLAUS_STACK_CAPS = {"Naughty List": 15, "Good Kid Stamp": 15}
+
+
+def _klaus_stack_caps(effects: list[Effect]) -> list[Effect]:
+    """클라우스(10450) — 해석 10450-P1-stamp-cap: 두 스택을 주는 모든 줄에 데이터의 상한을 싣는다."""
+    for e in effects:
+        if e.kind == STACK and e.magnitude > 0 and e.stack_name in KLAUS_STACK_CAPS:
+            e.max_stacks = KLAUS_STACK_CAPS[e.stack_name]
+        _klaus_stack_caps(e.sub_effects)
+    return effects
+
+
+DATA_TREE_FIXES = {
+    (10445, "passive2"): _reaper_follow_data,
+    (10450, "passive1"): _klaus_stack_caps,
+    (10450, "passive4"): _klaus_stack_caps,
+    (10450, "sigil"): _klaus_stack_caps,
+}
 
 
 def _resolve_slot(slot: str, slot_data: dict, level: int, owner: int = 0) -> ResolvedSkill:

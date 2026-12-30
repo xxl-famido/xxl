@@ -104,6 +104,7 @@ class Effect:
     per_turn: bool = False                     # 트리거 본문에 "(only once per turn)" — 구독이 턴당 1회만 발동(코드XY 파2 행동 +1·CD −1)
     big_hit_pct: float = 0.0                   # STAT_DMG_TAKEN_BIG 의 문턱(자신 최대 HP %) — 이 값보다 큰 피격에만 적용
     barrier_self_amp: bool = False             # 이 '받는 배리어+X%' 버프가 새로 붙는 순간 자기 보유 배리어 소급증폭 (오렘 파1 eff6002 "granted by self")
+    gate_eq: bool = False                      # 자기 스택 게이트가 "= N"(정확히 N중첩) — False 면 N중첩 이상
     need_hit: bool = False                     # 트리거: 이번 행동 본문이 목표물에 실제로 피해를 줬을 때만("target(s) hit" — 말폰 파5)
 
     @property
@@ -288,8 +289,12 @@ _ON_ACT_REP_OWN = re.compile(r"^On (EX Skill|Basic Attack), ([Dd]eal damage .+?)
 # "On attack, trigger the same number of times as own team's stack(s) of X: <body>" — 아군 팀이 가진 X 중첩 합만큼 <body>.
 # 이벤트 트리거에 반복을 직접 실어(repeat_stack 'team:') 공격 발동 피해가 _fire_attack 1패스(다른 발동 피해와 같은 차례)에서
 # 그 공격 시점의 중첩 수로 처리된다. 해석 10449-P1-team-count.
-_ON_EVT_REP_TEAM = re.compile(r"^On (attack|Basic Attack|EX Skill), trigger the same number of times as own team's stack\(s\) of (.+?): (.+)$")
+_ON_EVT_REP_TEAM = re.compile(r"^On (attack|Basic Attack|EX Skill), trigger the same number of times as own team's (?:total )?stack\(s\) of (.+?): (.+)$")
 _REP_TEAM_EVENT = {"attack": "on_attack", "Basic Attack": "on_basic_attack", "EX Skill": "on_ex"}
+
+# "Except self, all of own Buddies gain N stack(s) of X" — 자신을 뺀 아군에게 스택을 바로 준다(클라우스 도장 패시브).
+# 트리거 위임(_GRANT)이 아니라 시전자의 직접 부여라 로그·대상이 '자신 제외 아군'이 된다.
+_EXCEPT_SELF_GAIN = re.compile(rf"^Except self, all of own Buddies gain (\d+ {_STK} of .+)$")
 
 # "Grant all of own Buddies: <sub-effect>" — delegates a sub-effect to allies.
 _GRANT = re.compile(r"^(?:Grant all of own (?:Buddies|members)|Grant adjacent Buddies|Except self, all of own Buddies gain|For all of own Buddies)[,:]? ?(.+)$")
@@ -381,11 +386,12 @@ def _b_body_dmg_taken(m):
                   magnitude=float(m.group(1)), duration=_opt_dur(m, 4))
 
 
-@_leaf(rf"^All enemies (Fire |Water |Wood |Light |Dark )?damage taken \+{_NUM}%(?: for {_NUM} {_TRN})?\.?$")
+@_leaf(rf"^All enemies (Fire |Water |Wood |Light |Dark )?damage taken \+{_NUM}%(?: for {_NUM} {_TRN})?(?:, up to {_NUM} {_STK})?\.?$")
 def _b_all_enemy_dmg_taken(m):
     elem = _ELEM.get((m.group(1) or "").strip().lower(), 0)
     return Effect(DEBUFF, m.group(0), target="all_enemies", stat=STAT_DMG_TAKEN,
-                  magnitude=_f(m.group(2)), duration=_opt_dur(m, 3), element=elem)
+                  magnitude=_f(m.group(2)), duration=_opt_dur(m, 3), element=elem,
+                  max_stacks=int(m.group(4)) if m.group(4) else 1)
 
 
 @_leaf(rf"^All of own Buddies' (?:(EX Skill|Basic Attack) )?damage taken (-?{_NUM})%(?: for {_NUM} {_TRN})?\.?$")
@@ -863,6 +869,21 @@ def _b_stack_remove_n_from(m):
                   stack_name=_stk(m.group(2)), magnitude=-_f(m.group(1)))
 
 
+# "Remove N stack of X from <Name>(, up to M stack(s))." — 부여받은 아군의 트리거가 부여자(이름) 쪽 중첩을 N개 줄인다
+# (클라우스 파3 '방어 시 클라우스의 【선물 룰렛】 1중첩 감소'). 끝의 상한은 스택 상한 표기일 뿐이다.
+@_leaf(rf"^[Rr]emove {_NUM} {_STK} of (.+?) from ([A-Z][A-Za-z.]*(?: [A-Z][A-Za-z.]*)*)(?:, up to {_NUM} {_STK})?\.?$")
+def _b_stack_remove_n_named(m):
+    return Effect(STACK, m.group(0), target=_target(m.group(3)), stack_name=_stk(m.group(2)),
+                  magnitude=-_f(m.group(1)), max_stacks=int(m.group(4)) if m.group(4) else 1)
+
+
+# "Remove X( and Y) from all of own Buddies / all enemies" — 한쪽 진영 전원의 스택 전량 제거(클라우스 파2 필살기 시).
+@_leaf(r"^[Rr]emove (.+?) from (all of own Buddies|all enemies)\.?$")
+def _b_stack_remove_side(m):
+    return Effect(STACK, m.group(0), target=_target(m.group(2)),
+                  stack_name=_stk(m.group(1)), magnitude=-9999.0)
+
+
 # "Remove own damage dealt +N% ... from self" (세숭 궁 시 방어버프 소모) — 이건 named 스택이 아니라
 # BUFF(stat=주는딜)이라 스택 제거로는 안 지워진다. 아래 일반 _b_stack_remove가 버프 설명을 통째로
 # 스택명으로 먹는 걸 막기 위해 먼저 매칭 → stat 기준 자기 버프 제거 효과로 변환.
@@ -978,6 +999,10 @@ def _target(text: str) -> str:
         return "all_enemies"
     if "leftmost and rightmost" in t and "enem" in t:   # 욱영: 적군 가장 왼쪽·오른쪽
         return "edge_enemies"
+    if t == "random enemy target(s)":   # 클라우스 '적군 랜덤 목표물' — 살아 있는 적 중 무작위 1명
+        return "random_enemy"
+    if t == "that random enemy":         # 바로 앞 절이 고른 그 적("…, who then gains …" — _split_clauses 가 만든다)
+        return "random_enemy_same"
     if t in ("target", "target(s)", "the target", "locked target", "locked target(s)",
              "random target", "random target(s)", "a random enemy target",
              "random enemy target"):
@@ -1087,12 +1112,29 @@ _CLAUSE_AND = re.compile(rf",? and (?={_CLAUSE_SUBJ})")
 _REVIVE_ATOMIC = re.compile(r"^Revive a random Buddy and heal \d")
 
 
+# 뒤 절의 대상이 앞 절에 기대는 문장(클라우스 파2·파5) — 절마다 대상을 풀어 써서 나눈다: (문형, 앞 절, 뒤 절)
+_SHARED_SUBJECT = (
+    # "Deal damage … to random enemy target(s), who then gains/gain N stack of X" — 피해를 입은 바로 그 적에게 부여
+    (re.compile(rf"^([Dd]eal damage .+? to random enemy target\(s\)), who then (gains/gain {_NUM} {_STK} of .+)$"),
+     r"\1", r"That random enemy \2"),
+    # "Adjacent Buddies' …, and gain N stack of X each" — 버프를 받은 인접 동료 각자에게 부여
+    (re.compile(rf"^(Adjacent Buddies)' (.+?), and gain ({_NUM} {_STK} of .+?) each\.?$"),
+     r"\1' \2", r"\1 gain \3"),
+    # "Remove X and Y from all of own Buddies and all enemies" — 양쪽 진영 모두에서 제거
+    (re.compile(r"^([Rr]emove .+? from) (all of own Buddies) and (all enemies)\.?$"), r"\1 \2", r"\1 \3"),
+)
+
+
 def _split_clauses(text: str) -> list[str]:
     """Split a compound effect on ' and ' / ', and ' that begins a NEW effect clause
     (subject word follows). Avoids 'Positions 1, 3, and 5' (digit after 'and' = no
     subject) and 'of own base ATK' (no 'and' boundary)."""
     if _REVIVE_ATOMIC.match(text.strip()):
         return [text.strip()]
+    for rx, first, second in _SHARED_SUBJECT:
+        m = rx.match(text.strip())
+        if m:
+            return [m.expand(first), m.expand(second)]
     parts = _CLAUSE_AND.split(text)
     return [p.strip() for p in parts if p.strip()]
 
@@ -1162,6 +1204,12 @@ def parse_line(line: str) -> Effect:
         if inner.parsed:
             return Effect(TRIGGER, line, condition=f"team_kind_gate:{tkg.group(1).lower()}:{tkg.group(2)}",
                           sub_effects=[inner])
+    xgm = _EXCEPT_SELF_GAIN.match(line)
+    if xgm:
+        inner = parse_line(xgm.group(1))
+        if inner.kind == STACK:
+            inner.target, inner.raw = "other_allies", line
+            return inner
     # "Grant all of own Buddies: <sub>" — delegate sub-effect to allies
     grm = _GRANT.match(line)
     if grm and grm.group(1):
@@ -1415,12 +1463,14 @@ def parse_line(line: str) -> Effect:
             for s in subs:
                 s.force_action = "basic"
         event = _GATE_EVENT.get(gm.group(3)) if gm.group(3) else None
+        exact = line[gm.end(1):gm.start(2)].strip() == "="
         # "When own X = N stack(s), every M turn(s), trigger: Y" — 시간 트리거 본문은 게이트를 그 구독에 싣는다
         # (발동 때마다 X 중첩을 본다). 설치 시점 한 번만 보는 무이벤트 게이트로 두면 전투 중 얻은 X 에 반응하지 못한다.
         if (event is None and gm.group(4) is None and len(subs) == 1 and subs[0].kind == TRIGGER
                 and subs[0].condition in _TIME_GATE_EVENTS and not subs[0].stack_name):
             timed = subs[0]
             timed.stack_name, timed.max_stacks = _stk(gm.group(1)), int(gm.group(2))
+            timed.gate_eq = exact
             return timed
         # event-gates fire on that event while the stack threshold holds;
         # event-less gates fall back to a check-when-met condition.
@@ -1428,6 +1478,8 @@ def parse_line(line: str) -> Effect:
         return Effect(TRIGGER, line, condition=cond,
                       stack_name=_stk(gm.group(1)), max_stacks=int(gm.group(2)),
                       chance=float(gm.group(4)) if gm.group(4) else 100.0,
+                      # 이벤트 게이트의 "= N" 은 정확히 N중첩(클라우스 【선물 룰렛】 1·2·3·4중첩마다 다른 버프)
+                      gate_eq=bool(event) and exact,
                       sub_effects=subs)
     # "On Basic Attack, deal damage ..." WITHOUT a "trigger:" keyword = an ADDED part
     # of the basic attack (세엔 "보통공격 시 추가 데미지"), judged as 보통공격 (평타뎀,

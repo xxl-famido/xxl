@@ -193,6 +193,7 @@ class Subscription:
     per_turn: bool = False                 # "(only once per turn)" 트리거 — 턴당 1회만 발동(코드XY 파2: 행동 +1·CD −1 둘 다,
                                            #   원본 트리 805 제한이 두 효과에 각각 붙음 — 해석 10446-P1-action-cd-once)
     fired_turn: int = 0                    # per_turn 구독이 마지막으로 발동한 턴
+    gate_eq: bool = False                  # 자기 스택 게이트 "= N" — 정확히 gate_count 중첩일 때만
     need_hit: bool = False                 # "target(s) hit" — 이번 행동 본문이 목표물에 피해를 줬을 때만(Unit.act_hits, 말폰 파5)
 
     def __post_init__(self) -> None:
@@ -587,6 +588,7 @@ class BattleState:
     turn_basics: set = field(default_factory=set)   # 이번 턴 평타한 아군 char_id (다양수이 협동)
     turn_exes: set = field(default_factory=set)     # 이번 턴 필살 쓴 아군 char_id
     coord_fired: set = field(default_factory=set)   # 이번 턴 이미 발동한 협동 트리거 id
+    random_pick: "Unit | None" = None               # 마지막 '랜덤 적' 대상 — 같은 효과의 뒤 절("그 적에게")이 다시 쓴다
 
     def team(self, unit: Unit) -> list[Unit]:
         return self.allies if unit.side == "ally" else self.enemies
@@ -730,6 +732,16 @@ def _resolve_targets(effect: Effect, caster: Unit, state: BattleState,
             return [current_target]
         foes = [u for u in state.foes(caster) if u.alive]
         return [foes[0]] if foes else []
+    if t == "random_enemy":      # '적군 랜덤 목표물' — 살아 있는 적 중 1명(조롱 적이 있으면 단일 타격 규칙대로 그 적)
+        foes = [u for u in state.foes(caster) if u.alive]
+        pick = next((u for u in foes if u.taunt_turns > 0), None)
+        if pick is None and foes:
+            pick = state.rng.choice(foes) if len(foes) > 1 else foes[0]   # 적 1명이면 난수를 쓰지 않는다
+        state.random_pick = pick
+        return [pick] if pick else []
+    if t == "random_enemy_same":  # 같은 효과의 앞 절이 고른 그 적
+        pick = state.random_pick
+        return [pick] if pick is not None and pick.alive else []
     if t == "edge_enemies":     # 욱영: 적군 가장 왼쪽·오른쪽 (슬롯 최소·최대).
         # 좌·우 끝은 별개 타격 인스턴스 — 적이 1명이면 그 적이 좌우끝 둘 다라 2회 맞는다
         # (평타 60+30+30, 궁 140+60+60). 인게임 확인(사용자): 단일 적 2회 타격.
@@ -1210,7 +1222,8 @@ def apply_effect(effect: Effect, caster: Unit, state: BattleState,
                         for e in effect.sub_effects),
                     expires=expires,
                     installed_action=state.cur_action,
-                    per_turn=effect.per_turn, need_hit=effect.need_hit))
+                    per_turn=effect.per_turn, need_hit=effect.need_hit,
+                    gate_eq=effect.gate_eq))
             else:
                 # 갱신: installed_action 은 최초 설치 값을 유지한다 [assumed: 10301-SYN-10410]
                 if once:
@@ -1866,12 +1879,13 @@ def _fire_subs(caster: Unit, event: str, state: BattleState,
                              grantor=sub.grantor)
 
 
-def _gate_ok(caster: Unit, gate_stack: str | None, gate_count: int) -> bool:
+def _gate_ok(caster: Unit, gate_stack: str | None, gate_count: int, exact: bool = False) -> bool:
     if not gate_stack:
         return True
     if "|" in gate_stack:            # OR-gate: hold any of the listed stacks
         return any(caster.stacks.get(s, 0) > 0 for s in gate_stack.split("|"))
-    return caster.stacks.get(gate_stack, 0) >= gate_count
+    held = caster.stacks.get(gate_stack, 0)
+    return held == gate_count if exact else held >= gate_count
 
 
 def _qualifies(sub: "Subscription", caster: Unit, target: Unit | None) -> bool:
@@ -1893,7 +1907,7 @@ def _qualifies(sub: "Subscription", caster: Unit, target: Unit | None) -> bool:
         snap = caster.act_snap if caster.act_snap is not None else caster.stacks
         self_ok = snap.get(sub.gate_stack, 0) >= sub.gate_count
     else:
-        self_ok = _gate_ok(caster, sub.gate_stack, sub.gate_count)
+        self_ok = _gate_ok(caster, sub.gate_stack, sub.gate_count, sub.gate_eq)
     # "target(s) hit"(말폰 파5): 이번 행동 본문이 그 목표물에 실제로 피해를 줬어야 한다 — 피해 없는 버프 행동은 적중 대상이 없다
     if sub.need_hit and (target is None or not any(t is target for t in caster.act_hits)):
         return False
@@ -1975,7 +1989,7 @@ def _fire_attack(caster: Unit, events: tuple[str, ...], state: BattleState,
                                       and eff.stat == STAT_TRIGGERED_EFFECT)
     for inline_pass in (True, False):
         for sub, src in fired:
-            if inline_pass and sub.repeat_stack:
+            if sub.repeat_stack:                    # 중첩 수만큼 반복 — 발동 피해(1패스)·버프/스택(2패스) 모두
                 reps = _repeat_count(sub, state, caster)  # EX multi-hit by enemy stacks / own stacks
             else:
                 reps = _gate_reps(caster, sub.gate_stack)  # OR-gate: once per held dog
@@ -2008,7 +2022,7 @@ def _fire_time_subs(unit: Unit, state: BattleState) -> None:
         if not fire:
             continue
         # 스택 게이트 시간 트리거("When own X = N stack(s), every M turn(s), …" — 델라크로이 파3 용의 숨결 가호): 발동 때마다 판정
-        if not _gate_ok(unit, sub.gate_stack, sub.gate_count):
+        if not _gate_ok(unit, sub.gate_stack, sub.gate_count, sub.gate_eq):
             continue
         if _sub_misses(sub, unit, state):
             continue
