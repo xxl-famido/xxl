@@ -1,5 +1,26 @@
 {
  "_comment": "v1 원본(dashboard/patch-notes.json)에 없는 새 릴리스의 메타. 위에서부터 최신순. items[] 는 kr.json 의 같은 버전 items 와 1:1(cat·chars). date 는 배포하는 날로 고칠 것.",
+ "2.7": {
+  "date": "2026-12-30",
+  "highlight": true,
+  "char": 10450,
+  "charName": {
+   "kr": "북경 특사 클라우스",
+   "en": "Winter Envoy Klaus",
+   "ja": "北境特使クラウス",
+   "zh": "北境特使克勞斯",
+   "zhs": "北境特使克劳斯"
+  },
+  "skill": true,
+  "items": [
+   {
+    "cat": "new"
+   },
+   {
+    "cat": "fix"
+   }
+  ]
+ },
  "2.6.1": {
   "date": "2026-12-22",
   "highlight": false,

@@ -229,6 +229,15 @@ def _team_combos() -> list[Combo]:
             turns=10, dummies=1,
         ),
         Combo(
+            name="team_klaus_ledger",
+            purpose="클라우스 — 아군 피격·보통 공격으로 적 【나쁜 아이 명단】, 명단이 있는 적을 공격한 다른 아군 【착한 아이 도장】 → "
+                    "필살기 시 적 전체·팀 중첩 합만큼 받는/주는 데미지 +2%(최대 15) 후 양쪽 제거·선물 룰렛 정확히 N중첩 버프"
+                    "(마지막에 행동하는 제트블랙이 필살 직전 턴 방어 → 3중첩)·2턴마다 랜덤 적 피해·인접 동료 버프",
+            specs=(CharSpec(10450, position=1), CharSpec(10416, position=2), CharSpec(10423, position=3),
+                   CharSpec(10418, position=4, rotation="평평방궁|평방궁", priority=9)),
+            turns=10, dummies=2,
+        ),
+        Combo(
             name="team_barrier_channels",
             purpose="배리어 액션 채널(CHG-1)·오렘 소급 증폭(CHG-4)·다라완 배리어 비례 반격·조롱",
             specs=(CharSpec(10419, position=1), CharSpec(10414, position=2),

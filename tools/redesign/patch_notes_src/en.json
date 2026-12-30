@@ -1,5 +1,24 @@
 {
  "_comment": "English translation of kr.json (tidied patch notes). Same versions, same items order/count, one details line per Korean line. Terms follow dashboard_v2/i18n/en.json.",
+ "2.7": {
+  "title": "New companion ‘Winter Envoy Klaus’",
+  "items": [
+   {
+    "text": "Added new companion ‘Winter Envoy Klaus’ — a Light-element Support who collects ‘Naughty List’ on enemies and ‘Good Kid Stamp’ on other allies, turns them on each EX Skill into damage taken for all enemies and damage dealt for the whole team, and adds a different gift depending on the ‘Gift Roulette’ stack count.",
+    "details": [
+     "‘Naughty List’ is counted up to 15 stacks per enemy and ‘Good Kid Stamp’ up to 15 stacks per ally. The skill text does not state a maximum for ‘Good Kid Stamp’.",
+     "‘Gift Roulette’ gains 1 stack when another ally attacks and loses 1 stack when another ally defends. On EX Skill, only the one effect that matches the exact stack count triggers.",
+     "‘Random enemy target’ picks one living enemy at random. If an enemy has Taunt, that enemy is picked."
+    ]
+   },
+   {
+    "text": "Effects on Basic Attack, EX Skill or Defend written as ‘= N stack(s)’ now trigger only at exactly N stacks.",
+    "details": [
+     "They do not trigger while the count is above N."
+    ]
+   }
+  ]
+ },
  "2.6.1": {
   "title": "Escape Room Altars updated to Season 2",
   "items": [

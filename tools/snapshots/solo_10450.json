@@ -1,0 +1,70 @@
+{
+  "config": {
+    "dummies": 3,
+    "dummyElement": 0,
+    "enemyAoe": false,
+    "enemyHits": 3,
+    "forceProc": true,
+    "hp10": false,
+    "incomingHpPct": 5,
+    "seed": 0,
+    "team": [
+      {
+        "allyUltAfter": false,
+        "fedAction": null,
+        "id": 10450,
+        "position": 1,
+        "priority": null,
+        "rotation": null,
+        "rune": true,
+        "skill": 10
+      }
+    ],
+    "turnPlans": {},
+    "turns": 10
+  },
+  "dps": 20818.03,
+  "events": {
+    "byActionKind": {
+      "보통공격": 14,
+      "패시브": 12,
+      "피격": 90,
+      "필살기": 66
+    },
+    "byOutput": {
+      "-": 10,
+      "incoming": 30,
+      "발동": 5
+    },
+    "count": 182
+  },
+  "logHash": "sha256:ddd2a2d3bd239b786d0f6afb0151c02c",
+  "perChar": {
+    "북경 특사 클라우스": {
+      "barrier": 0.0,
+      "damage": 208180.26,
+      "healing": 0.0
+    }
+  },
+  "perTurn": {
+    "10": {
+      "북경 특사 클라우스": 32409.71
+    },
+    "2": {
+      "북경 특사 클라우스": 32409.71
+    },
+    "4": {
+      "북경 특사 클라우스": 32409.71
+    },
+    "6": {
+      "북경 특사 클라우스": 32409.71
+    },
+    "8": {
+      "북경 특사 클라우스": 78541.42
+    }
+  },
+  "purpose": "단독 전투 (캐릭터별 회귀 격리)",
+  "schema": 1,
+  "total": 208180.26,
+  "unapplied": {}
+}
