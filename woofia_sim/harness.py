@@ -12,7 +12,7 @@ from .effects import CD_MOD, DAMAGE, TRIGGER
 from .engine import BattleState, simulate
 from .altar import MAX_CD_PLUS
 from .kit import ResolvedKit, resolve_kit
-from .stats import Investment
+from .stats import MAX_LEVEL, Investment
 
 # 기본 행동 우선순위: ①역할군 ②포지션.  역할군 순서(ERoleKind class):
 #   버퍼(4)=1 → 방해(5)=2 → 힐러(3)=3 → 탱커(2)=4 → 딜러(1)=5
@@ -111,7 +111,7 @@ def is_cycle_rotation(rotation: str) -> bool:
 @dataclass
 class CharSpec:
     char_id: int
-    level: int = 60       # 최대 레벨
+    level: int = MAX_LEVEL  # 최대 레벨
     evo: int = 5          # 별 (5성 풀돌)
     pevo: int = 0         # 성급 안의 진화 단계 (상한 (evo+1)*5-1, ★5는 0)
     compat: int = 5       # 육성도 만렙 (+20%)

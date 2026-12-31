@@ -1,6 +1,6 @@
 // 팀 편성 패널: 슬롯 5칸(육성 차이 칩·해제·드래그 교체) + 동료 목록(검색·속성·포지션 필터·편성 번호).
 // 편성 규칙(빈 자리·지정 자리·중복·임부언 1번 금지)은 스토어가 처리한다. 여기서는 그리기와 모션만.
-import { SPEC_SLOTS, specOn, specInv, specRune, specSlotState, specLevel } from '../core/spec.js';
+import { LEGACY_MAX_LEVEL, MAX_LEVEL, SPEC_SLOTS, specOn, specInv, specRune, specSlotState, specLevel } from '../core/spec.js';
 import { fmt, role as roleKey, EL_ORDER } from '../core/format.js';
 import { openGrow, shortName, ensureLangData } from './grow.js';
 import { shareCurrent } from './records.js';
@@ -15,7 +15,7 @@ export function slotChips(s, meta, t) {
   const on = specOn(s);
   const inv = specInv(s);
   if (on && inv.evo < 5) out.push(t('team.slot.chip.star', { n: inv.evo }));
-  if (on && inv.level < 60) out.push(t('team.slot.chip.level', { n: inv.level }));
+  if (on && inv.level < MAX_LEVEL) out.push(t('team.slot.chip.level', { n: inv.level }));
   if (!specRune(s)) out.push(t('team.slot.chip.noSigil'));
   if (on && inv.compat < 5 && (meta.rarity === 3 || meta.rarity === 4)) out.push(t('team.slot.chip.compat', { n: inv.compat }));
   if (on && SPEC_SLOTS.some((k) => specSlotState(s, k) === 'open' && specLevel(s, k) < 10)) out.push(t('team.slot.chip.skill'));
@@ -34,6 +34,7 @@ export async function mount(host, ctx) {
 
   // ── 뼈대 ──
   const slotsOl = h('ol', { class: 'slots' });
+  const oldLvNote = h('p', { class: 'slots-note', hidden: true });    // 레벨 상한이 오르기 전 편성 안내(모바일 카드에는 레벨 칩이 없다)
   const rosterUl = h('ul', { class: 'roster' });
   const count = h('span', { class: 'count' });
   const pickHint = h('span', { class: 'pick-hint', hidden: true });
@@ -65,7 +66,7 @@ export async function mount(host, ctx) {
     elSeg.classList.add('seg-el'); roleSeg.classList.add('seg-role');
     host.replaceChildren(
       h('div', { class: 'panel-head' }, headTitle, h('div', { class: 'panel-tools' }, shareBtn)),
-      slotsOl,
+      slotsOl, oldLvNote,
       h('span', { id: 'team-drag-hint', class: 'sr' }, t('team.slot.dragHint')),
       h('div', { class: 'roster-head' }, rosterTitle, count, pickHint),
       h('div', { class: 'roster-tools' }, searchLabel, elSeg, roleSeg),
@@ -123,12 +124,25 @@ export async function mount(host, ctx) {
   }
   function renderSlots() {
     keep(slotsOl, () => slotsOl.replaceChildren(...store.get().team.map(slotEl)));
+    const old = store.team.oldFullCount();
+    oldLvNote.hidden = !old;
+    if (old) {
+      oldLvNote.replaceChildren(h('span', {}, t('team.oldLv.note', { lv: LEGACY_MAX_LEVEL, n: old })),
+        button({ tier: 'secondary', size: 'sm', label: t('team.oldLv.raise', { lv: MAX_LEVEL }), onClick: raiseOldFull }));
+    }
     const pt = store.get().ui.pickTarget;
     pickHint.hidden = pt == null;
     if (pt != null) {
       pickHint.replaceChildren(t('team.pick.hint', { n: pt + 1 }),
         h('button', { type: 'button', class: 'pick-cancel', onClick: () => store.team.setPickTarget(null) }, t('team.pick.cancel')));
     }
+  }
+
+  function raiseOldFull() {
+    const undo = store.team.raiseOldFull();
+    if (!undo) return;
+    slotsOl.querySelector('.slot-btn')?.focus({ preventScroll: true });       // 누른 버튼은 안내와 함께 사라진다
+    toast(t('team.oldLv.done', { lv: MAX_LEVEL }), { action: { label: t('top.undo'), fn: () => store.records.revert(undo) }, duration: 8000 });
   }
 
   // 슬롯 이미지 위치(동료 id → rect)로 FLIP: 재그리기는 요소를 새로 만들기 때문에 id 로 짝을 맞춘다.

@@ -16,7 +16,7 @@ Formula (per stat, applied identically to ATK and HP)::
 where ``triangular(n) = n*(n+1)/2``.
 
 Inputs (mirroring the site's sliders)
-    level   : Char_Lvl   1..60   (character level)
+    level   : Char_Lvl   1..70   (character level)
     evo     : Evo_Lvl    0..5    (별 / star / evolution)
     pevo    : PEvo_Lvl   >=0     (post-evolution, capped by evo)
     sigil   : Sigil_Lvl  >=0     (시길 / sigil flat bonus, capped)
@@ -37,8 +37,18 @@ _SIGIL_TABLE: tuple[tuple[int, int], ...] = (
 )
 
 LEVEL_GROWTH_BASE = 1.05
-MAX_LEVEL = 60
+MAX_LEVEL = 70            # 2026-12-30 업데이트에서 60 → 70 (성장 공식은 그대로)
+# 2.7 까지의 상한. 레벨이 안 실린 요청·기록의 '육성 설정 꺼짐'(= 최대 육성)은 이 레벨로 계산한다.
+LEGACY_MAX_LEVEL = 60
 MAX_EVO = 5
+
+# 도장 제련 한계(ATK+HP 합) — (희귀도, 빛·어둠 여부) → (6단계, 7단계).
+# 제련 단계는 레벨 돌파로 열린다: 60레벨 돌파(상한 65)부터 7단계. 제련 수치는 레벨 배수 없이 그대로 더해진다.
+_SEAL_LIMIT: dict[tuple[int, bool], tuple[int, int]] = {
+    (4, False): (20000, 32600), (4, True): (23000, 37500),
+    (3, False): (18000, 29340), (3, True): (20700, 33750),
+}
+_LIGHT_DARK = (4, 5)
 
 
 def rune_coef(rarity: int) -> float:
@@ -65,6 +75,11 @@ def pevo_cap(evo: int) -> int:
 
 def _triangular(n: int) -> int:
     return n * (n + 1) // 2
+
+
+def seal_limits(rarity: int, element: int) -> tuple[int, int]:
+    """도장 제련 한계 (레벨 60 이하, 61 이상). 제련이 없는 희귀도는 (0, 0)."""
+    return _SEAL_LIMIT.get((rarity, element in _LIGHT_DARK), (0, 0))
 
 
 # ── 성급별 해금 (게임 ``TCharacterStarData``) ────────────────────────────────

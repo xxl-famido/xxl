@@ -61,7 +61,7 @@ state = {
 store.get() · store.set(patch, {silent}) · store.subscribe(selector, fn) · store.snapshot() · store.applySnap(s)
 store.saveDraft() · store.records.{save, restore, remove, pin, lock, rename, import, export}
 ```
-- `snapshot()`은 v1과 **동일한 객체 형태**를 반환한다(team, turns, dummies, enemyHits, dummyElement, runs, forceProc, hp10, turnOverrides, incomingOn, incomingPct, advOn, altar, sync, turnDamage, turnPlans). 테스트로 고정.
+- `snapshot()`은 v1과 **동일한 객체 형태**를 반환한다(team, turns, dummies, enemyHits, dummyElement, runs, forceProc, hp10, turnOverrides, incomingOn, incomingPct, advOn, altar, sync, turnDamage, turnPlans, fullLv). 테스트로 고정.
 - 구독은 세분화(`subscribe(s => s.team, render)`). 렌더는 diff 없이 섹션 단위 재그리기. 대신 포커스·스크롤 보존.
 - 파생값은 `core/plan.js`: `deriveOrder(state)`, `deriveSummary.*` (아코디언 요약 문구), `isDefault.*` (변경 표식).
 
@@ -123,6 +123,7 @@ store.saveDraft() · store.records.{save, restore, remove, pin, lock, rename, im
 - `store.buildCfg({mode})`: `mode:'rules'` = 핀·잠금 없이(1차 프로브용), `mode:'probe'|'run'` = materialize 결과 포함. 미리보기·실행은 **2단계**: rules 프로브 → materialize → probe/run.
 ### 스냅샷·코덱
 - snapshot에 `pins`·`locked` 추가(비면 생략). `advOn/turnPlans`는 쓰지 않고 읽기만: `advOn=true+turnPlans` → 그 턴들을 `locked`로. 공유 코드 v2 꼬리에 pins/locked 압축 필드 추가(없으면 빈 것). 기록·초안 동일.
+- `fullLv`(2.7.1) = 최대 육성(육성 설정 꺼짐)의 레벨. 없으면 60 — 레벨 상한이 오르기 전 기록·공유 코드는 Lv60 으로 연다. 상한이 또 오르면 `MAX_LEVEL`(stats.py · 두 화면의 spec.js)을 올리고 codec 의 `FULL_LV_STEPS` 뒤에 덧붙인다(src/core/README.md §store).
 - 계약 테스트 추가: (1) 핀→turnPlans 구체화가 규칙 프로브 기준으로 결정적 (2) v1 코드(직접 계획·완전 수동·정해진 턴만)를 열면 pins/locked/strict가 화면 상태로 드러나고 run cfg가 v1과 동일 (3) 피드백 3사례 페이로드 유지 (4) quickCd 판정.
 ### UI
 - `ui/plan.js`: 행(≡ · 초상 · 이름 · 방식 select · ⋯ 메뉴{성공 가정·방어 턴 유지·프리셋}) + 30칸 편집 격자(규칙 결과 연하게, 핀 진하게+핀 표식, 잠긴 턴 열은 자물쇠), 턴 머리 클릭 → 그 턴 편집 시트(순서·추가 행동 위치·잠금/해제), 패널 머리에 쿨감 제단 스위치·전원 성공 가정 스위치·초기화 ▾. 맞추기 문장형은 격자 아래 유지. 예외 턴 UI는 턴 머리 편집으로 흡수. 모바일 전치.

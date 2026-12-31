@@ -54,7 +54,9 @@ async function main() {
       get altarOpened(){return altarOpened}, get altarOn(){return altarOn}, get CHARS(){return CHARS},
       openTdmg(){return openTdmg()}, closeTdmg(){return closeTdmg()}, openAltar(){return openAltar()}, closeAltar(){return closeAltar()},
       tdmgPayload(){return tdmgPayload()}, snapshot(){return snapshot()}, applyTdmgSnap(t){return applyTdmgSnap(t)},
-      packSnapV2(s){return packSnapV2(s)}, unpackSnapV2(a){return unpackSnapV2(a)}, usesNew(r){return _usesNewFeatures(r)},
+      packSnapV2(s){return packSnapV2(s)}, unpackSnapV2(a){return unpackSnapV2(a)},
+      // 기록 단위 왕복 — 스냅샷의 fullLv(기준 레벨)는 기록 플래그 자리에 실린다
+      roundTripV2(s){return unpackRecords(JSON.parse(JSON.stringify(packRecords([{ id: 1, snap: s }], true))), true)[0].snap}, usesNew(r){return _usesNewFeatures(r)},
       looseEq(a,b){return looseEq(a,b)}, encTdmg(t){return _encTdmg(t)}, decTdmg(s){return _decTdmg(s)},
     };`;
   window.eval(fs.readFileSync(path.join(DASH, 'spec.js'), 'utf8'));
@@ -144,7 +146,7 @@ async function main() {
     const packed = app.packSnapV2(snapOn);
     if (!packed) bad('v2 패킹 실패(turnDamage 포함)');
     else {
-      const back = app.unpackSnapV2(packed);
+      const back = app.roundTripV2(snapOn);
       if (!app.looseEq(snapOn, back)) bad(`v2 왕복 불일치: ${JSON.stringify(back.turnDamage)}`);
       if (packed[packed.length - 1] !== '40;3:5') bad(`꼬리 필드 기대 "40;3:5", 실제 ${JSON.stringify(packed[packed.length - 1])}`);
       if (!app.usesNew({ snap: snapOn })) bad('turnDamage ON 기록은 새 기능(v2 강제)으로 판정돼야 함');
@@ -152,7 +154,7 @@ async function main() {
     app.applyTdmgSnap(null);
     const packedOff = app.packSnapV2(app.snapshot());
     if (packedOff && packedOff.length > 11) bad(`OFF면 꼬리가 트림돼야 함(길이 ${packedOff.length})`);
-    if (!app.looseEq(app.snapshot(), app.unpackSnapV2(packedOff))) bad('OFF 왕복 불일치(null≈누락)');
+    if (!app.looseEq(app.snapshot(), app.roundTripV2(app.snapshot()))) bad('OFF 왕복 불일치(null≈누락)');
     app.applyTdmgSnap({ on: true, pct: 40, per: { 3: 5 } });   // 이후 탭 교체 검사를 위해 ON 복귀
     ok('공유 코드 v2 꼬리 왕복(ON 축약형 · OFF 트림)');
 

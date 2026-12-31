@@ -482,17 +482,26 @@ async function runPayloadCheck(window, A, $) {
   const base = A.lastResult && A.lastResult.meta.total;
   (sent.length && sent[sent.length - 1].team[0].specOn === false)
     ? ok('실행: 스펙 끔이면 payload specOn=false') : bad('실행: payload 에 specOn 이 없음');
+  sent.length && sent[sent.length - 1].team[0].level === 70
+    ? ok('실행: 스펙 끔 = 레벨 상한 70 으로 나감') : bad(`실행: 스펙 끔 레벨 ${sent.length && sent[sent.length - 1].team[0].level}`);
 
   await A.openModal(0); await sleep(450);
   A.openSpecPanel(0); await sleep(350);
   d.querySelector('#csUse').checked = true;
   d.querySelector('#csUse').dispatchEvent(new window.Event('change'));
   await sleep(250);
+  const meta0 = A.CHARS[A.team[0].id], cap = () => d.querySelector('#sealCap').textContent.replace(/\D/g, '');
+  const capAt70 = cap();
+  (d.querySelector('#csLevel').max === '70' && d.querySelector('#csLevel').value === '70' && capAt70 === String(meta0.sealLimitHigh))
+    ? ok('스펙: 레벨 최대·처음 값 70 · 도장 강화 한계(61 이상)') : bad(`스펙: 레벨 상한 표시 ${d.querySelector('#csLevel').max}/${d.querySelector('#csLevel').value} 한계 ${capAt70}`);
   for (const [id, v] of [['#csEvo', '0'], ['#csLevel', '30']]) {
     const r = d.querySelector(id);
     r.value = v; r.dispatchEvent(new window.Event('input')); r.dispatchEvent(new window.Event('change'));
     await sleep(250);
   }
+  const s0 = A.team[0];
+  (cap() === String(meta0.sealLimit) && s0.sealAtk + s0.sealHp === meta0.sealLimit)
+    ? ok('스펙: 레벨을 내리면 도장 강화 한계·값도 내려감') : bad(`스펙: 도장 강화 한계 ${cap()} · 값 ${s0.sealAtk}+${s0.sealHp} (기대 ${meta0.sealLimit})`);
   d.querySelector('#csClose').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await sleep(350);
   d.querySelector('#modal').hidden = true;

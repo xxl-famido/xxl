@@ -143,7 +143,7 @@ def resolve_kit(
 ) -> ResolvedKit:
     """Build a battle-ready kit for one character.
 
-    investment   : level/evo/compat etc.; defaults to Lv60 max-level.
+    investment   : level/evo/compat etc.; defaults to the level cap (stats.MAX_LEVEL).
     skill_level  : 1..10 for every slot, or a per-slot dict keyed by slot name
                    (``basicAtk`` / ``ultimate`` / ``sigil`` / ``passive0``..).
                    Missing keys fall back to :data:`MAX_SKILL_LEVEL`.
@@ -162,7 +162,7 @@ def resolve_kit(
     meta = chars[key]
     char_skills = skills.get(key, {})
 
-    inv = (investment or Investment(level=60)).normalized()
+    inv = (investment or Investment()).normalized()
     atk, hp = scale_atk_hp(meta["baseATK"], meta["baseHP"], meta["rarity"], inv)
     if atk_override is not None:
         atk = atk_override

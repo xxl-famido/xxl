@@ -2,6 +2,82 @@
  "_comment": "패치 히스토리. 최신이 위. 원문은 tools/redesign/patch_notes_src/*.json, build_patch_notes.py 로 생성 — 이 파일을 직접 고치지 말 것. 버전 규칙: 동료 추가 = 메이저 x.y(펼침·히어로), 그 사이 = 패치 x.y.z(접힘, 최신이면 펼침). cat: new|balance|fix|qol. text/details[] 는 {kr,en,ja,zh,zhs}. items[].chars = 인라인 얼굴.",
  "releases": [
   {
+   "version": "2.7.1",
+   "date": "2026-12-31",
+   "highlight": false,
+   "title": {
+    "kr": "동료 레벨 상한 70 반영",
+    "en": "Companion level cap raised to 70",
+    "ja": "仲間のレベル上限70に対応",
+    "zh": "支援夥伴等級上限 70",
+    "zhs": "支援伙伴等级上限 70"
+   },
+   "items": [
+    {
+     "cat": "new",
+     "text": {
+      "kr": "동료 레벨 상한 70을 반영했습니다. 육성 설정을 사용하지 않는 동료는 Lv70 최대 육성으로 계산합니다.",
+      "en": "The simulator now supports the companion level cap of 70. Companions without build settings are calculated at max build with Lv70.",
+      "ja": "仲間のレベル上限70に対応しました。育成設定を使用しない仲間は、Lv70の最大育成で計算します。",
+      "zh": "已支援夥伴等級上限 70。未使用培養設定的夥伴，會以 Lv70 滿培養計算。",
+      "zhs": "已支援伙伴等级上限 70。未使用培养设定的伙伴，会以 Lv70 满培养计算。"
+     },
+     "details": [
+      {
+       "kr": "육성 창에서 레벨을 1~70으로 정할 수 있습니다. 아직 Lv60인 동료는 ‘육성 설정 사용’을 켜고 레벨을 60으로 맞추면 됩니다.",
+       "en": "You can set the level from 1 to 70 in the build window. For companions still at Lv60, turn on ‘Use build settings’ and set the level to 60.",
+       "ja": "育成ウィンドウでレベルを1~70に設定できます。まだLv60の仲間は「育成設定を使用」をオンにして、レベルを60に合わせてください。",
+       "zh": "可在培養視窗將等級設為 1~70。仍為 Lv60 的夥伴，請開啟「使用培養設定」並將等級設為 60。",
+       "zhs": "可在培养视窗将等级设为 1~70。仍为 Lv60 的伙伴，请开启「使用培养设定」并将等级设为 60。"
+      },
+      {
+       "kr": "도장 제련 한도는 레벨 61부터 XXL 32600 · 빛/어둠속성 XXL 37500 · XL 29340입니다.",
+       "en": "From level 61, the Sigil boost cap is XXL 32600 · Light/Dark-element XXL 37500 · XL 29340.",
+       "ja": "刻印強化の上限は、レベル61からXXL 32600・光／闇属性XXL 37500・XL 29340です。",
+       "zh": "印章強化上限從等級 61 起為 XXL 32600・光／闇屬性XXL 37500・XL 29340。",
+       "zhs": "印章强化上限从等级 61 起为 XXL 32600・光／暗属性XXL 37500・XL 29340。"
+      }
+     ]
+    },
+    {
+     "cat": "qol",
+     "text": {
+      "kr": "2.7.1 전에 저장한 기록과 공유 코드는 그때 결과대로 Lv60으로 계산합니다. 편성 아래의 ‘Lv70으로 올리기’를 누르면 한 번에 Lv70 기준으로 바뀝니다.",
+      "en": "Records and share codes saved before 2.7.1 are calculated at Lv60, as they were. Press ‘Raise to Lv70’ below the team to switch the whole team to Lv70 at once.",
+      "ja": "2.7.1より前に保存した記録・共有コードは、当時の結果どおりLv60で計算します。編成の下の「Lv70に上げる」を押すと、まとめてLv70基準に変わります。",
+      "zh": "2.7.1 之前儲存的紀錄與分享代碼會依當時結果以 Lv60 計算。按下編成下方的「提升到 Lv70」，即可一次改為 Lv70。",
+      "zhs": "2.7.1 之前储存的纪录与分享代码会依当时结果以 Lv60 计算。按下编成下方的「提升到 Lv70」，即可一次改为 Lv70。"
+     },
+     "details": [
+      {
+       "kr": "작업 중이던 상태(새로 고침 전 상태)는 Lv70으로 이어집니다. 도장 제련 값은 ATK와 HP의 비율을 유지한 채 새 한도에 맞춥니다.",
+       "en": "Your work in progress (the state before reloading) carries over to Lv70. Sigil boost values are fitted to the new cap with the same ATK to HP ratio.",
+       "ja": "作業中の状態（再読み込み前の状態）はLv70に引き継がれます。刻印強化の値は、ATKとHPの比率を保ったまま新しい上限に合わせます。",
+       "zh": "作業中的狀態（重新整理前的狀態）會延續到 Lv70。印章強化數值會維持 ATK 與 HP 的比例，並配合新的上限。",
+       "zhs": "作业中的状态（重新整理前的状态）会延续到 Lv70。印章强化数值会维持 ATK 与 HP 的比例，并配合新的上限。"
+      },
+      {
+       "kr": "팀 비교에서는 Lv70보다 낮은 동료의 자리 번호 옆에 레벨이 표시됩니다.",
+       "en": "In Team comparison, companions below Lv70 show their level next to the slot number.",
+       "ja": "チーム比較では、Lv70未満の仲間の番号の横にレベルが表示されます。",
+       "zh": "隊伍比較中，低於 Lv70 的夥伴會在號位旁顯示等級。",
+       "zhs": "队伍比较中，低于 Lv70 的伙伴会在号位旁显示等级。"
+      }
+     ]
+    },
+    {
+     "cat": "fix",
+     "text": {
+      "kr": "공유 코드로 연 편성에서, 도장 제련을 전부 HP에 넣은 동료를 육성 창에서 바꾸면 제련이 계산에서 빠지던 문제를 고쳤습니다.",
+      "en": "In teams opened from a share code, editing a companion whose Sigil boost is all in HP no longer drops the boost from the calculation.",
+      "ja": "共有コードで開いた編成で、刻印強化をすべてHPに振った仲間を育成ウィンドウで変更すると、強化が計算から外れる問題を修正しました。",
+      "zh": "修正以分享代碼開啟的編成中，印章強化全部分配給HP的夥伴在培養視窗變更後，強化未計入計算的問題。",
+      "zhs": "修正以分享代码开启的编成中，印章强化全部分配给HP的伙伴在培养视窗变更后，强化未计入计算的问题。"
+     }
+    }
+   ]
+  },
+  {
    "version": "2.7",
    "date": "2026-12-30",
    "highlight": true,

@@ -4,7 +4,7 @@
  *   python server_v2.py &  →  NODE_PATH=/c/Users/ZRUN/node_modules node tools/uitest_v2.js [--base http://localhost:8778]
  *
  * 검사: 부팅·자동 실행 / 편성 / 행동 계획 / 조건 / 실행·기록 / 기록 복원·되돌리기 / 공유 코드 왕복 / 초안 복원 /
- *       팀 비교 / 언어·테마 / 모바일 넘침·터치 타깃 / 접근성(포커스·라벨) / 콘솔 에러 0.
+ *       팀 비교 / 레벨 상한(육성 창 · 옛 기록 Lv60) / 언어·테마 / 모바일 넘침·터치 타깃 / 접근성(포커스·라벨) / 콘솔 에러 0.
  * 상태는 window.__woofia(ctx) 로 읽는다 — DOM 조작은 실제 클릭으로.
  */
 const puppeteer = require('puppeteer-core');
@@ -360,6 +360,55 @@ const click = async (p, sel) => { await p.waitForSelector(sel, { timeout: 10000 
     ok('팀 비교 설치', hasCmp);
     if (hasCmp) { await p.evaluate(() => window.__woofia.openCompare()); await sleep(600); ok('비교 시트 열림', await p.evaluate(() => !!document.querySelector('#app-sheets .sheet'))); await p.keyboard.press('Escape'); await sleep(300); }
 
+    // ── 9-1. 레벨 상한 70(2.7.1): 육성 창 · 상한이 60 일 때 저장한 기록 ──
+    console.log('[레벨 상한]');
+    const beforeLv = await snap(p);
+    const seal0 = await p.evaluate(async () => { const w = window.__woofia, st = w.store; st.team.setDefault();
+      (await import('./src/ui/grow.js')).openGrow(w, 0);
+      const c = st.get().chars[st.get().team[0].id]; return { low: c.sealLimit, high: c.sealLimitHigh }; });
+    await sleep(700);
+    await click(p, '#app-sheets [data-k="use"]');
+    const growLv = () => p.evaluate(() => { const q = x => document.querySelector('#app-sheets ' + x);
+      return { max: q('[data-k="level"] input[type="range"]').max, val: q('#grow-level').value, cap: q('[aria-labelledby="grow-seal-h"] .hint').textContent }; });
+    const typeIn = async (id, n) => { await p.focus('#' + id); await p.evaluate(() => document.activeElement.select()); await p.keyboard.type(String(n)); await p.keyboard.press('Enter'); await sleep(300); };
+    const typeLv = async n => { await typeIn('grow-level', n); return growLv(); };
+    const g70 = await growLv(), g60 = await typeLv(60), g61 = await typeLv(61), gOver = await typeLv(99);
+    ok('육성 창: 레벨 최대 70 · 처음 값 70 · 넘는 값은 70', g70.max === '70' && g70.val === '70' && gOver.val === '70', JSON.stringify([g70, gOver]));
+    ok('제련 한도: 레벨 60 까지 낮은 한도 · 61 부터 높은 한도', g60.cap.includes(seal0.low.toLocaleString('en-US')) && [g61, g70].every(g => g.cap.includes(seal0.high.toLocaleString('en-US'))), JSON.stringify([g60, g61, seal0]));
+    // 제련 값을 바꾼 바로 뒤에 레벨을 움직여도 그 값에서 이어진다(끄는 동안 여러 번 바뀌어도 반올림이 쌓이지 않는다)
+    const sealNow = () => p.evaluate(() => { const s = window.__woofia.store.get().team[0]; return [s.sealAtk, s.sealHp, +document.querySelector('#app-sheets #grow-sealAtk').value].join(); });
+    await click(p, '#app-sheets [data-k="seal"]'); await typeIn('grow-sealAtk', 5000); await typeLv(65); const sl65 = await sealNow();
+    await p.evaluate(() => { const r = document.querySelector('#app-sheets [data-k="level"] input[type="range"]');
+      for (const v of [64, 61, 60, 45, 60]) { r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); } r.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(300);
+    const sl60 = await sealNow(), at60 = Math.round(5000 / seal0.high * seal0.low / 100) * 100;
+    ok('제련 값 변경 → 레벨 변경: 그 값 유지 · 한도가 바뀌면 비율대로', sl65 === [5000, seal0.high - 5000, 5000].join() && sl60 === [at60, seal0.low - at60, at60].join(), `${sl65} / ${sl60}`);
+    await click(p, '#app-sheets [data-k="seal"]');
+    await typeLv(61); await p.keyboard.press('Escape'); await sleep(400);
+    const chipsOf = () => p.evaluate(() => [...document.querySelectorAll('#app-team .slots > li')].map(li => [...li.querySelectorAll('.chip')].map(x => x.textContent).join('|')));
+    ok('편성 카드 Lv61 칩', (await chipsOf())[0] === 'Lv61', JSON.stringify(await chipsOf()));
+    // 기준 레벨(fullLv)이 없는 기록 = 2.7 까지의 기록 → 그때 결과대로 Lv60
+    await p.evaluate(() => { const st = window.__woofia.store; st.team.setDefault(); const now = st.snapshot(), old = JSON.parse(JSON.stringify(now)); delete old.fullLv;
+      st.records.importJson([{ id: 60, name: 'Lv60 기록', total: 0, snap: old }, { id: 70, name: 'Lv70 기록', total: 0, snap: now }]); });
+    await sleep(300);
+    const openRec = async id => { await p.select('#histSelect', String(id)); await sleep(1500);
+      return { chips: await chipsOf(), total: await p.evaluate(async () => { const w = window.__woofia; const { cfg } = await w.store.prepareRun(); return (await w.api.simulate({ ...cfg, forceProc: true, runs: 1 })).meta.total; }) }; };
+    const oldNote = () => p.evaluate(() => { const n = document.querySelector('#app-team .slots-note'); return n.hidden ? '' : n.textContent; });
+    const r70 = await openRec(70), n70 = await oldNote(), r60 = await openRec(60), n60 = await oldNote();
+    ok('옛 기록 불러오기 → 다섯 명 모두 Lv60 칩 + 안내 · 새 기록은 칩·안내 없음', r60.chips.every(x => x === 'Lv60') && /Lv60.*5명/.test(n60) && r70.chips.every(x => x === '') && !n70, JSON.stringify([r60.chips, n60, r70.chips, n70]));
+    await p.click('#app-team .slots-note .btn'); await sleep(400);
+    const up = { chips: await chipsOf(), note: await oldNote(), cfg: await p.evaluate(async () => (await window.__woofia.store.prepareRun()).cfg.team.map(m => m.level)) };
+    ok('Lv70으로 올리기 → 칩·안내 사라짐 · 다섯 명 모두 레벨 70 으로 실행', up.chips.every(x => x === '') && !up.note && up.cfg.length === 5 && up.cfg.every(x => x === 70), JSON.stringify(up));
+    await p.evaluate(() => [...document.querySelectorAll('#app-toast .toast')].pop().querySelector('button').click()); await sleep(500);
+    ok('올리기 되돌리기 → 다시 Lv60', (await chipsOf()).every(x => x === 'Lv60') && !!(await oldNote()));
+    ok('레벨 10 차이 = 1.05^10 배', Math.abs(r70.total / r60.total / 1.05 ** 10 - 1) < 1e-3, `${r60.total} → ${r70.total}`);
+    await p.evaluate(() => window.__woofia.openCompare()); await sleep(600);
+    await p.select('.cmp-pick select', '60'); await sleep(400);
+    await p.evaluate(() => { const s = document.querySelectorAll('.cmp-pick select')[1]; s.value = '70'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await sleep(3000);
+    const cmpLv = await p.evaluate(() => [...document.querySelectorAll('.cmp-lane .cmp-row')].map(r => [...r.querySelectorAll('.cmp-cn small')].map(x => /Lv60/.test(x.textContent))).filter(x => x.length));
+    ok('팀 비교: 옛 기록 쪽 자리에만 Lv60', cmpLv.length === 5 && cmpLv.every(([a, b]) => a === true && b === false), JSON.stringify(cmpLv));
+    await p.keyboard.press('Escape'); await sleep(300);
+    await p.evaluate(b => { const st = window.__woofia.store; st.records.remove([60, 70]); st.applySnap(b); }, beforeLv); await sleep(400);
+
     // ── 9-2. 상단바 재구성 · 라운지 연결(2026-09-28: 가이드 → ≡ 메뉴, 그 자리에 라운지) ──
     console.log('[상단바·라운지]');
     await p.waitForFunction(() => { const a = document.querySelector('#app-topbar .tb-lounge'); return a && !a.hidden; }, { timeout: 5000 }).catch(() => {});
@@ -520,6 +569,11 @@ const click = async (p, sel) => { await p.waitForSelector(sel, { timeout: 10000 
     await p.waitForFunction(() => { const a = document.querySelector('#app-topbar .tb-lounge'); return a && !a.hidden; }, { timeout: 5000 }).catch(() => {});
     ok('모바일 상단바: 비교·라운지 아이콘+짧은 라벨', await p.evaluate(() => [...document.querySelectorAll('#app-topbar .topnav .tb-nav')].map(b => { const sp = b.querySelector('.tb-short'); return !!sp && getComputedStyle(sp).display !== 'none' && sp.getBoundingClientRect().width > 0 && !!b.querySelector('svg'); }).filter(Boolean).length === 2));
     ok('모바일 가로 넘침 없음', await p.evaluate(() => document.documentElement.scrollWidth <= 390), String(await p.evaluate(() => document.documentElement.scrollWidth)));
+    await p.evaluate(() => { const st = window.__woofia.store; const now = st.snapshot(), old = JSON.parse(JSON.stringify(now)); delete old.fullLv; window.__lvBack = now; st.applySnap(old); }); await sleep(300);
+    const mNote = await p.evaluate(() => { const n = document.querySelector('#app-team .slots-note'), b = n.querySelector('.btn'), r = b.getBoundingClientRect();
+      return { shown: !n.hidden && n.offsetHeight > 0, h: r.height, right: r.right, over: document.documentElement.scrollWidth }; });
+    ok('모바일: 옛 편성 안내 + 올리기 버튼(카드에 레벨 칩이 없는 폭)', mNote.shown && mNote.h >= 36 && mNote.right <= 390 && mNote.over <= 390, JSON.stringify(mNote));
+    await p.evaluate(() => { window.__woofia.store.applySnap(window.__lvBack); delete window.__lvBack; }); await sleep(300);
     ok('하단 실행 바 표시', await p.evaluate(() => { const r = document.querySelector('#app-runbar'); return r && getComputedStyle(r).display !== 'none'; }));
     ok('섹션 점프 칩', await p.evaluate(() => document.querySelectorAll('#app-topbar .jump a').length >= 3));
     await p.select('#app-plan .prio > li:nth-child(1) .ult-mode select', 'direct'); await sleep(400);

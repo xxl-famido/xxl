@@ -1,6 +1,6 @@
 // 동료 육성 창(시트). 스탯 · 육성 설정(레벨·스타·진화 단계·적합도) · 도장 잠금해제 · 도장 제련 · 스킬 레벨과 설명.
 // v1 openModal/renderSpec/renderSkills 이식. 행동 계획(고정 칸·프리셋·필살기 방식·욱영/이태호 토글)은 행동 계획 패널 소관 — 머리의 '행동 계획에서 보기'로 그 행에 간다.
-import { SPEC, SPEC_FULL, SPEC_NEED, SPEC_NEED_LV, specOn, specInv, specRune, specSlotState, specLevel, specAtkHp } from '../core/spec.js';
+import { SPEC, SPEC_FULL, SPEC_NEED, SPEC_NEED_LV, specOn, specInv, specRune, specSlotState, specLevel, specAtkHp, sealLimitOf, snapSeal, fitSeal } from '../core/spec.js';
 import { fmt, role as roleKey } from '../core/format.js';
 import { loungeHref, showWhenLounge } from './lounge-link.js';
 
@@ -51,15 +51,16 @@ export function openGrow(ctx, i) {
   let slot = clone(first);
   let detail = null, detailErr = false;
 
-  const limit = () => meta().sealLimit || 20000;
+  const limit = () => sealLimitOf(meta(), specInv(slot).level);
+  // 지금 레벨의 한도에 맞춘 제련 값. 레벨을 끄는 동안에는 slot 을 건드리지 않고 보이는 값만 맞춘다(저장할 값은 commit 이 맞춘다).
   const seal = () => {
-    const L = limit();
-    const atk = Math.max(0, Math.min(L, slot.sealAtk ?? 0));
-    return { atk, hp: slot.sealAtk == null ? L : Math.max(0, Math.min(L, slot.sealHp ?? (L - atk))) };
+    const s = fitSeal({ ...slot }, meta());
+    return s.sealAtk == null ? { atk: 0, hp: limit() } : { atk: s.sealAtk, hp: s.sealHp };
   };
   const ensureSpec = () => { if (!slot.spec) slot.spec = { on: false, ...SPEC_FULL, lv: {} }; if (!slot.spec.lv) slot.spec.lv = {}; return slot.spec; };
 
   function commit() {
+    fitSeal(slot, meta());      // 레벨이 바뀌면 제련 한도도 바뀐다
     const s = clone(slot);
     store.team.update(i, (n) => {
       if (s.spec) n.spec = s.spec; else delete n.spec;
@@ -160,18 +161,18 @@ export function openGrow(ctx, i) {
     const L = limit();
     const sl = seal();
     const on = !!slot.sealOn;
-    const setAtk = (v, commitNow) => {
-      v = Math.max(0, Math.min(L, Math.round(v / 100) * 100));
-      slot.sealAtk = v; slot.sealHp = L - v;
-      guard = true; atkF.set(v); hpF.set(L - v); guard = false;
+    const setSeal = (side, v, commitNow) => {
+      const own = snapSeal(v, L);
+      slot.sealAtk = side === 'atk' ? own : L - own; slot.sealHp = L - slot.sealAtk;
+      guard = true; atkF.set(slot.sealAtk); hpF.set(slot.sealHp); guard = false;
       paintStats();
       if (commitNow) commit();
     };
     let guard = false;
     const atkF = field('sealAtk', t('grow.seal.atk'), { min: 0, max: L, value: sl.atk, disabled: !on,
-      onChange: (v) => { if (!guard) setAtk(v, false); }, onCommit: (v) => setAtk(v, true) });
+      onChange: (v) => { if (!guard) setSeal('atk', v, false); }, onCommit: (v) => setSeal('atk', v, true) });
     const hpF = field('sealHp', t('grow.seal.hp'), { min: 0, max: L, value: sl.hp, disabled: !on,
-      onChange: (v) => { if (!guard) setAtk(L - v, false); }, onCommit: (v) => setAtk(L - v, true) });
+      onChange: (v) => { if (!guard) setSeal('hp', v, false); }, onCommit: (v) => setSeal('hp', v, true) });
     [atkF, hpF].forEach((f) => { f.num.step = 100; f.range.step = 100; });
     const sw = toggle({ label: t('grow.seal.title'), checked: on, onChange: (v) => {
       slot.sealOn = v;

@@ -127,6 +127,7 @@ function snapshot() {
     turnPlans: Object.fromEntries(Object.entries(turnPlans)
       .filter(([t]) => +t <= +$('#turns').value)
       .map(([t, v]) => [t, JSON.parse(JSON.stringify(v))])),
+    fullLv: SPEC.MAX_LEVEL,    // 스펙이 꺼진 캐릭터의 레벨(만든 때의 상한) — 상한이 또 올라도 이 기록은 같은 레벨로 열린다
   };
 }
 function makeLabel(team, turns, total) {   // 팀에서 라벨 재생성 (공유 코드에선 라벨을 빼고 이걸로 복원)
@@ -171,8 +172,9 @@ function restoreRecord(rec, undo = false) {
   } });
 }
 // 스냅샷(기록·작업 중 상태)을 화면 상태로 적용한다. 결과 계산은 호출부가 한다.
-function applySnap(s) {
-  team = s.team.map(x => x ? promoteLegacySpec(JSON.parse(JSON.stringify(x))) : null);
+// followCap = 초안: 레벨 상한이 오르기 전 스냅샷의 풀육성 캐릭터를 지금 상한으로 잇는다(기본은 저장 당시 레벨).
+function applySnap(s, followCap = false) {
+  team = teamFromSnap(s, followCap);
   turnOverrides = JSON.parse(JSON.stringify(s.turnOverrides || {}));
   advOn = !!s.advOn;                                            // 행동 고급 설정
   turnPlans = JSON.parse(JSON.stringify(s.turnPlans || {}));
@@ -297,6 +299,8 @@ function openHistMenu(btn, r) {
 // 전처리(조사 기반): 위치배열 + 기본값생략 + 비트팩 + id delta + 파생값 제거(label·rotation) + 토큰 ASCII화
 // → deflate → base64url.  '#'=축약형 / '*'=전체JSON(미지원 필드 시 안전 폴백)
 const CID0 = 10000, _TK = '평궁방';
+// 스냅샷 fullLv(풀육성 레벨) 중 코드에 싣는 값. 기록 플래그의 3번째 비트부터 '순번+1'(0 = 표지 없음 = 60). 상한이 또 오르면 뒤에 덧붙인다.
+const FULL_LV_STEPS = [70];
 const _encPlan = p => (p || []).map(x => _TK.indexOf(x)).join('');   // 평/궁/방 → 0/1/2 (3바이트→1바이트)
 const _decPlan = s => [...String(s)].map(c => _TK[+c]);
 // 이태호 턴별 fed 추가행동 {turn:토큰} → "4궁7방" (평=기본이라 미저장). 구기록의 단일 fed(숫자)는 복원 시 무시.
@@ -307,15 +311,51 @@ const _trimDef = (a, D) => { while (a.length > 1 && JSON.stringify(a[a.length - 
  *
  * 예전엔 스킬 레벨(전 슬롯 공통)과 도장 해제가 모달에 직접 있었다. 지금은 스펙
  * 설정에만 있으므로, 기본값이 아니었던 기록은 **스펙을 켠 상태로 옮겨 담아야**
- * 예전 결과가 그대로 재현된다. 안 그러면 조용히 풀육성으로 바뀐다.
+ * 예전 결과가 그대로 재현된다(그때 상한 = 60). 안 그러면 조용히 풀육성으로 바뀐다.
  */
 function promoteLegacySpec(s) {
   if (!s || s.spec) return s;
   const skill = s.skill ?? 10, rune = s.rune !== false;
   if (skill === 10 && rune) return s;                 // 기본값이면 그대로 풀육성
-  s.spec = { on: true, ...SPEC_FULL, lv: {} };
+  s.spec = { on: true, ...SPEC_FULL, level: SPEC.LEGACY_MAX_LEVEL, lv: {} };
   if (skill !== 10) SPEC_SLOTS.forEach(k => { s.spec.lv[k] = skill; });
   return s;
+}
+// ── 레벨 상한이 오르기 전 스냅샷 ──
+/** 스냅샷의 '풀육성' 레벨. 표지(fullLv)가 없으면 60, 지금 상한보다 높으면 지금 상한. */
+function fullLvOf(snap) {
+  const v = Math.round(+(snap && snap.fullLv));
+  return v > SPEC.LEGACY_MAX_LEVEL ? Math.min(v, SPEC.MAX_LEVEL) : SPEC.LEGACY_MAX_LEVEL;
+}
+/** 스펙이 꺼진 슬롯을 그 레벨의 풀육성으로 못박는다(스펙을 켠 슬롯이 된다). 모양은 _decSpec 과 같다 — 짧은 공유 코드로 나간다. */
+function pinFullLevel(s, level) {
+  const skill = s.skill ?? 10;
+  s.spec = { on: true, ...SPEC_FULL, level, lv: Object.fromEntries(SPEC_SLOTS.map(k => [k, skill])) };
+  s.rune = true;                                   // 꺼진 슬롯은 도장 해제로 계산해 왔다
+  return s;
+}
+/** 도장 강화 값을 지금 레벨의 한계에 맞춘다(공격력:체력 비율 유지). 공유 코드로 연 슬롯은 0 인 쪽이 빠져 있으므로 채워 넣는다. */
+function fitSeal(s) {
+  if (!s || (s.sealAtk == null && s.sealHp == null)) return s;
+  const limit = SPEC.sealLimitOf(CHARS[s.id] || {}, specInv(s).level);
+  const atk = +s.sealAtk || 0, sum = atk + (+s.sealHp || 0);
+  s.sealAtk = sum === limit ? atk : sum > 0 ? SPEC.snapSeal((atk / sum) * limit, limit) : 0;
+  s.sealHp = limit - s.sealAtk;
+  return s;
+}
+/** 스냅샷의 편성 → 화면용 슬롯(사본). 스펙이 꺼진 슬롯의 레벨은 스냅샷을 만든 때의 상한이다.
+ *   기록·공유 코드: 그때 레벨로 못박는다 → 상한이 오른 뒤에도 저장 당시와 같은 결과.
+ *   초안(followCap): 작업 중이던 상태라 꺼진 채 지금 상한을 따라간다(도장 강화도 새 한계에 맞춘다). */
+function teamFromSnap(snap, followCap = false) {
+  const level = fullLvOf(snap);
+  return (snap.team || []).map(x => {
+    if (!x) return null;
+    const s = promoteLegacySpec(JSON.parse(JSON.stringify(x)));
+    if (level >= SPEC.MAX_LEVEL || specOn(s)) return s;
+    if (!followCap) return pinFullLevel(s, level);
+    if (s.spec && s.spec.level === level) s.spec.level = SPEC.MAX_LEVEL;   // 껐다 켠 적이 있는 슬롯 — 다시 켤 때도 최대 레벨에서 시작
+    return fitSeal(s);
+  });
 }
 // 캐릭터 스펙 → "레벨.성급.진화.육성도.스킬8자" (레벨 1~10을 36진수 한 자리로: 1~9, a=10).
 // 꺼져 있으면 '' 라서 끝에서 잘려 나가고, 기존 공유코드 길이가 그대로 유지된다.
@@ -462,7 +502,8 @@ function packRecords(arr, v2) {               // label은 팀에서 재생성 �
   for (const r of arr) {
     const sn = packSn(r.snap);
     if (sn === null) return null;             // v2로 접을 수 없는 기록이 하나라도 있으면 통째로 포기
-    out.push(_trimDef([r.id, r.name || '', r.total || 0, (r.locked ? 1 : 0) | (r.pinned ? 2 : 0), sn],
+    const flags = (r.locked ? 1 : 0) | (r.pinned ? 2 : 0) | ((FULL_LV_STEPS.indexOf(r.snap.fullLv) + 1) << 2);
+    out.push(_trimDef([r.id, r.name || '', r.total || 0, flags, sn],
       [null, '', 0, 0, null]));
   }
   return out;
@@ -471,6 +512,7 @@ function unpackRecords(arr, v2) {
   const unpackSn = v2 ? unpackSnapV2 : unpackSnap;
   return arr.map(a => { const [id, name = '', total = 0, flags = 0, snap] = a;
     const sn = unpackSn(snap), r = { id, label: makeLabel(sn.team, sn.turns, total), snap: sn, total };
+    const step = flags >> 2; if (step > 0) sn.fullLv = FULL_LV_STEPS[Math.min(step, FULL_LV_STEPS.length) - 1];
     if (name) r.name = name; if (flags & 1) r.locked = true; if (flags & 2) r.pinned = true; return r; });
 }
 /** 이 기록이 새 기능(캐릭터 스펙 · 행동 고급 설정)을 쓰고 있는가. */
@@ -627,8 +669,8 @@ function cmpSideRec(side) {              // 드롭다운 값 → 저장기록 �
 }
 function loadCmpTeam(side, rec) {        // 기록이 바뀔 때만 snap에서 새로 복사(편집 보존)
   if (cmpLoaded[side] === rec.id) return;
-  // 옛 기록의 스킬 레벨·도장 표기도 메인 불러오기와 같게 정리(안 하면 비교에서만 조용히 풀육성)
-  cmpTeam[side] = (rec.snap.team || []).map(t => t ? promoteLegacySpec(JSON.parse(JSON.stringify(t))) : null);
+  // 옛 기록의 스킬 레벨·도장 표기·저장 당시 레벨도 메인 불러오기와 같게 정리(안 하면 비교에서만 조용히 풀육성)
+  cmpTeam[side] = teamFromSnap(rec.snap);
   cmpTurnOv[side] = JSON.parse(JSON.stringify(rec.snap.turnOverrides || {}));
   cmpSync[side] = normalizeSyncGroups(JSON.parse(JSON.stringify(rec.snap.sync || (rec.snap.altar && rec.snap.altar.groups) || [])));
   // 고급 설정으로 만든 기록이면 그 타임라인을 그대로 들고 온다 (없으면 null = 기존 방식)
@@ -835,7 +877,7 @@ function updateCiStats(c) {                // 도장 변경 시 정보카드 ATK
   const h = $('#ciHp'); if (h) h.innerHTML = `${fmt(bH + uh)}${uh ? `<em>(+${fmt(uh)})</em>` : ''}`;
 }
 function openSealPop(c) {
-  const meta = CHARS[c.id] || {}, limit = meta.sealLimit || 20000, cf = c.cfg;
+  const cf = c.cfg, limit = SPEC.sealLimitOf(CHARS[c.id] || {}, specInv(cf).level);
   document.querySelector('.sealpop')?.remove();
   const pop = document.createElement('div'); pop.className = 'sealpop';
   pop.innerHTML = `<div class="sp-card"><button class="mc-close" data-spclose>×</button>
@@ -851,7 +893,7 @@ function openSealPop(c) {
   document.body.appendChild(pop);
   // commit=false: 처음 열 때 화면만 채운다(값을 쓰거나 비교 결과를 '변경됨'으로 만들지 않음)
   const sync = (atk, commit = true) => {
-    atk = Math.max(0, Math.min(limit, Math.round((atk || 0) / 100) * 100));
+    atk = SPEC.snapSeal(atk, limit);
     const hp = limit - atk;
     if (commit) { cf.sealAtk = atk; cf.sealHp = hp; }
     $('#spAtkR').value = atk; $('#spAtkN').value = atk; $('#spHpR').value = hp; $('#spHpN').value = hp;
@@ -1353,9 +1395,11 @@ function bindCompare() {
   const draft = loadDraft();
   if (draft) {
     migrateSnapSync(draft.snap);
-    activeRecId = simHistory.some(r => r.id === draft.rec) ? draft.rec : null;
+    // 풀육성 캐릭터의 레벨이 새 상한으로 올라가면 초안이 가리키던 기록과 결과가 달라진다 → 그 연결은 끊는다
+    const raised = fullLvOf(draft.snap) < SPEC.MAX_LEVEL && draft.snap.team.some(x => x && !specOn(x));
+    activeRecId = !raised && simHistory.some(r => r.id === draft.rec) ? draft.rec : null;
     renderHistory(activeRecId);
-    applySnap(draft.snap);
+    applySnap(draft.snap, true);
     // 직접 편집한 턴 표시(advTouched)는 초안에 따로 둔다 — 기록 복원처럼 전 턴을 '편집됨'으로 보면 자동 채움과 구분이 안 된다
     if (Array.isArray(draft.touched)) advTouched = new Set(draft.touched.map(Number).filter(t => turnPlans[t]));
     run(false);
@@ -1505,7 +1549,7 @@ function renderTeam() {
     // 풀육성이 아닌 슬롯은 한눈에 보이게 — 안 그러면 왜 딜이 낮은지 찾기 어렵다
     const inv = specInv(s);
     const badge = specOn(s)
-      ? `<span class="spec-badge" title="캐릭터 스펙 설정 사용 중 — 스타 ${inv.evo} · Lv${inv.level} · 육성도 ${inv.compat}">★${inv.evo}</span>`
+      ? `<span class="spec-badge" title="캐릭터 스펙 설정 사용 중 — 스타 ${inv.evo} · Lv${inv.level} · 육성도 ${inv.compat}">${inv.evo >= 5 && inv.level < SPEC.MAX_LEVEL ? 'Lv' + inv.level : '★' + inv.evo}</span>`
       : '';
     return `<div class="slot filled el-${c.elementKey}" data-i="${i}" style="--el:var(--${c.elementKey})">
       <span class="pos">P${i + 1}</span><button class="rm" data-rm="${i}">×</button>
@@ -3692,8 +3736,8 @@ function initAltar() {
 }
 
 // ══ 캐릭터 스펙 설정 ═══════════════════════════════════════════════════════
-// 슬롯마다 육성 상태를 따로 들고 간다. 꺼져 있으면(기본) 지금까지처럼 **풀육성**
-// (Lv60·★5·육성도5·전 스킬 10·도장 해제)으로 계산하므로 기존 결과가 그대로다.
+// 슬롯마다 육성 상태를 따로 들고 간다. 꺼져 있으면(기본) **풀육성**
+// (레벨 상한·★5·육성도5·전 스킬 10·도장 해제)으로 계산한다. 상한이 오르기 전 기록은 teamFromSnap 이 그때 레벨로 연다.
 // 성급이 무엇을 잠그는지는 게임 TCharacterStarData 규칙 → dashboard/spec.js.
 const SPEC_SLOTS = ['basicAtk', 'ultimate', 'sigil',
   'passive0', 'passive1', 'passive2', 'passive3', 'passive4'];
@@ -3702,7 +3746,7 @@ const SPEC_SLOT_KR = {
   passive0: '패시브 1', passive1: '패시브 2', passive2: '패시브 3',
   passive3: '패시브 4', passive4: '패시브 5',
 };
-const SPEC_FULL = { level: 60, evo: 5, pevo: 0, compat: 5 };
+const SPEC_FULL = { level: SPEC.MAX_LEVEL, evo: 5, pevo: 0, compat: 5 };
 // 슬롯이 열리는 성급 — 잠긴 줄에 "★N부터" 를 적어 주기 위한 표(spec.js 규칙과 동치)
 const SPEC_NEED = { sigil: 3, passive2: 3, passive3: 4, passive4: 5 };
 const SPEC_NEED_LV = { passive1: 2 };   // 해방은 됐지만 레벨업이 열리는 성급
@@ -3736,7 +3780,7 @@ function specAtkHp(s) {
   if (c.baseATK == null) return [c.atk || 0, c.hp || 0];   // 구버전 메타 방어
   return SPEC.scaleAtkHp(c.baseATK, c.baseHP, c.rarity, specInv(s));
 }
-/** 서버로 보낼 조각. 꺼져 있으면 아무것도 안 보내 = 풀육성 기본값. */
+/** 서버로 보낼 조각. 꺼져 있으면 풀육성 레벨만 싣는다(레벨이 없으면 엔진은 60 으로 본다). */
 // ── 엔진에 보내는 캐릭터 항목(메인 실행 · 타임라인 프로브 · 비교하기 공용) ──
 // 계획은 사용자가 편집한 원본(s.plan)에서 실행할 때 만든다. 저장된 rotation 문자열을 따로 들고 다니면
 // 화면의 계획과 실제 실행이 어긋난다(모달을 열어 계획이 정리되거나 턴 수가 늘어난 경우).
@@ -3772,7 +3816,7 @@ function slotPayload(s, pos, roster, turns, adv) {
   };
 }
 function specPayload(s) {
-  if (!specOn(s)) return { specOn: false };
+  if (!specOn(s)) return { specOn: false, level: SPEC.MAX_LEVEL };
   const p = specOf(s);
   const lv = {};
   SPEC_SLOTS.forEach(k => { lv[k] = specLevel(s, k); });
@@ -3896,7 +3940,7 @@ function renderSpec() {
         <span class="sw"></span>사용</label>
       <button type="button" class="mc-close" id="csClose" aria-label="닫기">×</button>
     </div>
-    <p class="cs-hint">끄면 풀육성(Lv60 · 스타5 · 육성도5 · 전 스킬 10 · 도장 해제) 기준으로 계산합니다.</p>
+    <p class="cs-hint">끄면 풀육성(Lv70 · 스타5 · 육성도5 · 전 스킬 10 · 도장 해제) 기준으로 계산합니다.</p>
     <div class="cs-body${on ? '' : ' off'}" id="csBody">
       <div class="cs-read">
         <div class="cs-stat"><label>공격력</label><b class="num" id="csAtk">${fmt(atk)}</b></div>
@@ -3920,9 +3964,9 @@ function renderSpec() {
       </div>
 
       <div class="cs-grp">
-        <div class="cs-lbl">레벨 <b id="csLvV">${inv.level}</b><em> / 60</em></div>
-        <input type="range" id="csLevel" min="1" max="60" value="${inv.level}"
-          style="--p:${(inv.level - 1) / 59 * 100}%" aria-label="캐릭터 레벨">
+        <div class="cs-lbl">레벨 <b id="csLvV">${inv.level}</b><em> / ${SPEC.MAX_LEVEL}</em></div>
+        <input type="range" id="csLevel" min="1" max="${SPEC.MAX_LEVEL}" value="${inv.level}"
+          style="--p:${(inv.level - 1) / (SPEC.MAX_LEVEL - 1) * 100}%" aria-label="캐릭터 레벨">
       </div>
 
       <div class="cs-grp${maxBond ? '' : ' na'}">
@@ -3941,6 +3985,7 @@ function renderSpec() {
 
   $('#csUse', pan).onchange = e => {
     p.on = e.target.checked;
+    fitSeal(s);                               // 레벨이 바뀌면 도장 강화 한계도 바뀐다
     specPrevState = {};                       // 켜고 끌 때의 상태 변화는 강조하지 않는다
     renderSpec(); specSyncModal();
   };
@@ -3950,7 +3995,7 @@ function renderSpec() {
   const live = (el, set) => {
     if (!el) return;
     el.oninput = () => { set(+el.value); specSyncStats(); };   // 드래그 중엔 숫자·아이콘만
-    el.onchange = () => { renderSpec(); specSyncModal(); };    // 놓을 때 전체 갱신
+    el.onchange = () => { fitSeal(s); renderSpec(); specSyncModal(); };    // 놓을 때 전체 갱신(레벨 → 도장 강화 한계 포함)
   };
   live($('#csEvo', pan), v => {
     p.evo = v;
@@ -3990,7 +4035,7 @@ function specSyncStats() {
   num('#csEvoV', inv.evo); num('#csBondV', inv.compat);
   const fill = (id, pct) => { const el = $(id, pan); if (el) el.style.setProperty('--p', pct + '%'); };
   fill('#csPevo', cap ? inv.pevo / cap * 100 : 100);
-  fill('#csLevel', (inv.level - 1) / 59 * 100);
+  fill('#csLevel', (inv.level - 1) / (SPEC.MAX_LEVEL - 1) * 100);
   fill('#csEvo', inv.evo / 5 * 100);
   fill('#csBond', inv.compat / 5 * 100);
   // 별·하트는 슬라이더를 끄는 동안 함께 켜져야 조작감이 이어진다
@@ -4009,7 +4054,7 @@ function specSyncModal() {
 async function openModal(i) {
   closeSpecPanel();          // 다른 슬롯의 패널이 열린 채로 남으면 엉뚱한 캐릭터를 편집하게 된다
   const s = team[i], c = CHARS[s.id];
-  const limit = c.sealLimit || 20000;
+  let limit = SPEC.sealLimitOf(c, specInv(s).level);
   if (s.sealAtk == null) { s.sealAtk = 0; s.sealHp = limit; }   // 기본: 한계 전부 체력
   const m = $('#modal'), card = $('#modalCard');
   card.className = 'modal-card el-' + c.elementKey; card.style.setProperty('--el', `var(--${c.elementKey})`);
@@ -4022,7 +4067,7 @@ async function openModal(i) {
         <span class="so-ic" aria-hidden="true">◈</span>캐릭터 스펙 설정<span class="so-dot"></span></button>
     </div>
     <div class="mc-seal${s.sealOn ? ' on' : ''}" id="mcSeal">
-      <label class="toggle seal-head"><input type="checkbox" id="sealOn" ${s.sealOn ? 'checked' : ''}><span class="sw"></span>도장 강화 <em>한계 ${fmt(limit)} (공격력+체력)</em></label>
+      <label class="toggle seal-head"><input type="checkbox" id="sealOn" ${s.sealOn ? 'checked' : ''}><span class="sw"></span>도장 강화 <em id="sealCap">한계 ${fmt(limit)} (공격력+체력)</em></label>
       <div class="seal-body">
         <div class="seal-row"><span class="sl-lbl atk">공격력</span>
           <input type="range" id="sealAtkR" min="0" max="${limit}" step="100" value="${s.sealAtk}">
@@ -4057,7 +4102,7 @@ async function openModal(i) {
 
   $('#csOpen', card).onclick = () => openSpecPanel(i);
   const syncSeal = atk => {
-    atk = Math.max(0, Math.min(limit, Math.round((atk || 0) / 100) * 100));
+    atk = SPEC.snapSeal(atk, limit);
     s.sealAtk = atk; s.sealHp = limit - atk;
     $('#sealAtkR', card).value = atk; $('#sealAtkN', card).value = atk;
     $('#sealHpR', card).value = s.sealHp; $('#sealHpN', card).value = s.sealHp;
@@ -4083,6 +4128,9 @@ async function openModal(i) {
   document.removeEventListener('specchange', _onSpecChange);
   _onSpecChange = ev => {
     if (ev.detail.idx !== i || $('#modal').hidden) return;
+    limit = SPEC.sealLimitOf(c, specInv(s).level);            // 레벨 61 부터 한계가 오른다(값은 fitSeal 이 이미 맞췄다)
+    $('#sealCap', card).textContent = `한계 ${fmt(limit)} (공격력+체력)`;
+    ['#sealAtkR', '#sealAtkN', '#sealHpR', '#sealHpN'].forEach(q => { $(q, card).max = limit; });
     syncSeal(s.sealAtk);
     renderSkills(detail, s);
   };

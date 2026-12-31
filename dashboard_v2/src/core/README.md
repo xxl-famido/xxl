@@ -22,6 +22,7 @@ Node `vm` 에 올려 같은 입력의 결과를 비교한다(`tests/helpers/v1.j
 | `SPEC`(+개별 `scaleAtkHp`, `slotState`, `normalize` …) | `legacy/spec.v1.js` 전체 |
 | `SPEC_SLOTS`, `SPEC_FULL`, `SPEC_NEED`, `SPEC_NEED_LV`, `specOf`, `specOn`, `specInv`, `specEvo`, `specRune`, `specSlotState`, `specLevel`, `specAtkHp(s, chars)`, `specPayload` | L3698-3783 |
 | `promoteLegacySpec` | L306-319 |
+| **2.7.1** `MAX_LEVEL`(70)·`LEGACY_MAX_LEVEL`(60), `sealLimitOf(meta, level)`, `snapSeal(v, limit)`, `fitSeal(slot, meta)`, `fullLvOf(snap)`(없음·모름 = 60), `isOldFull(slot)`, `teamFromSnap(snap, {followCap, chars})` | 신규 — 레벨 상한 70과 상한이 오르기 전 스냅샷(아래 §store). v1 `dashboard/{spec,app}.js` 에도 같은 함수 |
 
 ### plan.js
 | export | v1 |
@@ -66,6 +67,7 @@ Node `vm` 에 올려 같은 입력의 결과를 비교한다(`tests/helpers/v1.j
 - `team.{add(id, i?), remove(i), pick(id), setPickTarget(i), swap(a, b), setSpec(i, spec), update(i, fn|patch), setDefault(), bench()}` — **i 는 0-based 자리 index** (L1398-1440). 빼기/넣기/교체 때 핀 줄·잠긴 턴 항목도 따라간다.
 - `cond.{set, reset}`, `altar.{setOn, setSeason(n), setFloor, toggle, apply, quickCd(on, season = 1) → prev, isQuickCd(), restore(prev)}`, `tdmg.{set, setTurn, clearTurns, apply}`, `sync.{set, op(name,…), preset, groupOf}`
 - **2.6.1 제단 시즌**: `state.altar.season`(새 상태 = 2). 스냅샷·페이로드는 시즌 1 이면 season 을 싣지 않고(예전과 바이트 동일), off 는 그 시즌 그 층 id 만. season 없는 기록·공유 코드 = 시즌 1(`applySnap` 기본), 초안·`woofia_altar` 의 season 없음 = 진행 중 시즌. 공유 코드 제단 꼬리는 시즌 1 이 아니면 `s2:` 접두어. off 하나에 두 시즌 선택이 함께 남는다(id 가 겹치지 않음).
+- **2.7.1 레벨 상한**: `snapshot().fullLv` = 육성 설정이 꺼진 동료의 레벨(만든 때의 상한, 지금 70), 없으면 60. 기록·공유 코드·비교는 `teamFromSnap` 이 그 레벨의 최대 육성으로 못박아(육성 설정을 켠 슬롯) 저장 당시 결과를 재현한다. 초안만 `followCap` 으로 꺼진 채 지금 상한을 따라가고(제련 값은 `fitSeal` 이 비율을 지켜 새 한도로), 레벨이 오른 초안은 기록 연결을 끊는다. 공유 코드는 기록 플래그의 3번째 비트부터 `FULL_LV_STEPS` 순번+1(코드 길이가 늘지 않고, 표지 없는 기록은 예전과 바이트 동일). 엔진은 `{specOn:false}` 에 `level` 이 없으면 60 으로 계산한다. `team.oldFullCount()`·`team.raiseOldFull() → undo` = 레벨만 60 인 최대 육성 동료를 한 번에 지금 상한으로(편성 아래 안내의 버튼, `records.revert(undo)` 로 되돌림).
 - `plan.{order, setOrder(positions), move(k, dir), resetOrder, setException(turns, order), clearException, resetExceptions, resetAll, setUltMode(i, mode), setUlt(i, patch), ultAll(kind) → undo, setFed(i, turn, a), setAllyUltAfter(i, on), presetLen}` — i 는 0-based
 - **§9** `plan.{setAssist(pos, on), setKeepDef(pos, on), assistAll(on) → undo}` — **pos 는 1-based**(핀과 같은 좌표)
 - **§9** `pins.{set(turn, pos, act|null), cycle(turn, pos), get(turn, pos), row(pos), line(pos), ultAllowed(turn, pos), count(), clearTurn(turn), clearRow(pos), clearAll(), presetAvailable(pos, name), applyPreset(pos, name) → token|null, revert(token), undo() → label, canUndo(), lockTurn(turn, seq), unlockTurn(turn), unlockAll(), lockAllFromProbe(probe?)}` — turn·pos 1-based

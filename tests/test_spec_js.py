@@ -1,4 +1,4 @@
-"""dashboard/spec.js 가 woofia_sim/stats.py 와 같은 값을 내는지 확인.
+"""두 화면의 spec.js(dashboard · dashboard_v2/src/core)가 woofia_sim/stats.py 와 같은 값을 내는지 확인.
 
 스펙 패널은 슬라이더를 끌 때마다 서버를 왕복하지 않으려고 공식을 JS에도 두고
 있다. 둘이 갈라지면 **화면 숫자와 시뮬 결과가 조용히 달라진다** — 이 검사가

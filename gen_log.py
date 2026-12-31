@@ -18,6 +18,7 @@ from woofia_sim.engine import (
 from woofia_sim.harness import CharSpec, auto_rotation, default_priority
 from woofia_sim.kit import resolve_kit
 from woofia_sim.names import kr, stat_kr
+from woofia_sim.stats import MAX_LEVEL
 
 
 def buff_stacks(u):
@@ -90,7 +91,7 @@ def run():
     w(f"════════ XXL WOOFIA 전투 시뮬 상세 로그 ({MAX_TURN}턴 / 타겟더미) ════════")
     order = sorted(allies, key=lambda x: x.priority)
     w("행동 순서(우선순위): " + " → ".join(f"{u.name}({u.priority:.2f})" for u in order))
-    w("설정 Lv60/5성/육성도5/도장ON. 매 적턴 아군 전원 각 1대 피격 가정.")
+    w(f"설정 Lv{MAX_LEVEL}/5성/육성도5/도장ON. 매 적턴 아군 전원 각 1대 피격 가정.")
     w("데미지 = ATK × 스킬% × 주는딜배율[버프] × 받는딜배율(in)")
     w("─" * 76)
     cum = {u.name: 0.0 for u in allies}

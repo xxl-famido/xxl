@@ -12,7 +12,7 @@
  * 사용자 알림은 토스트 대신 onNotice(fn) 로 { key, vars } 를 흘린다(문구는 i18n).
  */
 import { makeLabel, IMBUEON_ID, HOLD_ULT_IDS, basePriority } from './format.js';
-import { promoteLegacySpec } from './spec.js';
+import { MAX_LEVEL, fitSeal, fullLvOf, isOldFull, specOn, teamFromSnap } from './spec.js';
 import {
   COND_DEFAULTS, ALTAR_FLOORS, ALTAR_SEASON_CUR, ALTAR_SEASON_LEGACY, ALTAR_SEASON_FLOORS, altarSeasonOf, makeEnv, normalizeSyncGroups, syncPayloadOf, migrateSnapSync, syncOps, applySyncPreset,
   detachSync, attachSync, swapSyncPositions, teamOrder, ultOf, setUlt, setUltMode, syncGroupOf, syncOtherOf, presetLen,
@@ -202,6 +202,7 @@ export function createStore(o = {}) {
    * v1 과 같은 모양 + v2.1 `pins`·`locked`(비면 생략 → 핀·잠금이 없으면 v1 과 바이트 동일).
    * advOn/turnPlans 는 v1 호환 자리로 항상 false/{} — 쓰지 않고 읽기만 한다(§9).
    * locked 는 현재 턴 수 안만(v1 turnPlans 와 같은 규칙), pins 는 줄 길이(30턴) 전체를 보존한다.
+   * fullLv = 육성 설정이 꺼진 동료의 레벨(만든 때의 상한). 상한이 또 올라도 이 기록은 같은 레벨로 열린다.
    */
   function snapshot() {
     const c = state.cond, turns = +c.turns;
@@ -215,6 +216,7 @@ export function createStore(o = {}) {
       sync: syncPayloadOf(state.sync),
       turnDamage: tdmgPayload(state.tdmg, turns),
       turnPlans: {},
+      fullLv: MAX_LEVEL,
     };
     const pins = sortPins(state.pins);
     if (Object.keys(pins).length) out.pins = pins;
@@ -222,11 +224,13 @@ export function createStore(o = {}) {
     if (Object.keys(locked).length) out.locked = locked;
     return out;
   }
-  /** opts.altarSeason: season 없는 제단 스냅샷의 시즌(기본 = 시즌 1 — 기록·공유 코드 재현). 초안은 init 이 넘긴다. */
-  function applySnap(s, { altarSeason = ALTAR_SEASON_LEGACY } = {}) {
+  /**
+   * opts.altarSeason: season 없는 제단 스냅샷의 시즌(기본 = 시즌 1 — 기록·공유 코드 재현). 초안은 init 이 넘긴다.
+   * opts.followCap: 레벨 상한이 오르기 전 스냅샷의 '최대 육성' 동료를 지금 상한으로 잇는다(초안만). 기본은 저장 당시 레벨(teamFromSnap).
+   */
+  function applySnap(s, { altarSeason = ALTAR_SEASON_LEGACY, followCap = false } = {}) {
     if (!s || !Array.isArray(s.team)) return false;          // 손상된 기록·초안은 무시(현재 상태 유지)
-    const team0 = s.team.map((x) => (x ? promoteLegacySpec(clone(x)) : null));
-    while (team0.length < 5) team0.push(null);
+    const team0 = teamFromSnap(s, { followCap, chars: state.chars });
     const cond = {
       ...state.cond,
       turns: clampInt(s.turns, 1, 30, COND_DEFAULTS.turns),
@@ -487,6 +491,20 @@ export function createStore(o = {}) {
       t[i] = n;
       set({ team: t });
       return true;
+    },
+    /** 옛 상한(Lv60)의 최대 육성 동료 수 — 레벨 상한이 오르기 전 기록·공유 코드를 열면 생긴다. */
+    oldFullCount: () => state.team.filter(isOldFull).length,
+    /** 그 동료들을 지금 상한의 최대 육성으로 올린다(육성 설정 꺼짐, 제련 값은 새 한도에 맞춤). → records.revert 용 undo | null */
+    raiseOldFull() {
+      if (!team.oldFullCount()) return null;
+      const undo = { snap: snapshot(), rec: state.activeRecId };
+      set({ team: state.team.map((s) => {
+        if (!isOldFull(s)) return s;
+        const n = clone(s); delete n.spec;
+        return fitSeal(n, state.chars[n.id]);
+      }) });
+      saveDraft();
+      return undo;
     },
     /** 초기 편성(기록·초안이 없을 때). */
     setDefault(ids = DEFAULT_TEAM) {
@@ -942,9 +960,11 @@ export function createStore(o = {}) {
     const draft = loadDraft();
     if (draft) {
       migrateSnapSync(draft.snap);
-      set({ activeRecId: state.records.some((r) => r.id === draft.rec) ? draft.rec : null }, { silent: true });
-      // 초안 = 작업 중 상태: season 없는 제단은 woofia_altar 의 시즌(옛 저장 = 진행 중 시즌 — loadSideStates)으로 잇는다.
-      applySnap(draft.snap, { altarSeason: altarSeasonOf(state.altar) });
+      // 초안 = 작업 중 상태: season 없는 제단은 woofia_altar 의 시즌(옛 저장 = 진행 중 시즌 — loadSideStates)으로,
+      // 최대 육성 동료는 지금 레벨 상한으로 잇는다. 레벨이 올라가면 초안이 가리키던 기록과 결과가 달라지므로 그 연결은 끊는다.
+      const raised = fullLvOf(draft.snap) < MAX_LEVEL && draft.snap.team.some((x) => x && !specOn(x));
+      set({ activeRecId: !raised && state.records.some((r) => r.id === draft.rec) ? draft.rec : null }, { silent: true });
+      applySnap(draft.snap, { altarSeason: altarSeasonOf(state.altar), followCap: true });
       out = { source: 'draft' };
     } else if (state.records.length) {
       const rec = state.records[0];

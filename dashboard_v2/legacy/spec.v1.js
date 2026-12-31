@@ -12,7 +12,9 @@
 (function (root) {
   'use strict';
 
-  var MAX_LEVEL = 60;
+  var MAX_LEVEL = 70;                 // 2026-12-30 업데이트에서 60 → 70 (성장 공식은 그대로)
+  // 2.7 까지의 레벨 상한 — 기준 레벨(fullLv)이 안 적힌 스냅샷·공유 코드의 '스펙 꺼짐' 은 이 레벨의 풀육성이다
+  var LEGACY_MAX_LEVEL = 60;
   var MAX_EVO = 5;
   var LEVEL_GROWTH_BASE = 1.05;
   var RUNE_UNLOCK_STAR = 3;
@@ -23,6 +25,8 @@
   // 시길 플랫 보너스 상한: 레벨이 넘긴 가장 높은 문턱이 이긴다 (사이트 ve)
   var SIGIL_TABLE = [[60, 1000], [55, 900], [50, 800], [45, 700], [40, 600],
                      [35, 500], [30, 400], [25, 300], [20, 200], [15, 100]];
+  var SEAL_HIGH_FROM = 61;            // 레벨 60 을 돌파하면 도장 강화가 한 단계 더 열린다
+  var SEAL_STEP = 100;
 
   function clamp(v, lo, hi) {
     v = Math.floor(Number(v));
@@ -87,13 +91,24 @@
     return [scaleStat(baseAtk, rarity, inv), scaleStat(baseHp, rarity, inv)];
   }
 
+  /** 도장 강화 한계(공격력+체력 합) — sealLimit = 레벨 60 이하, sealLimitHigh = 61 이상. */
+  function sealLimitOf(meta, level) {
+    return (level >= SEAL_HIGH_FROM ? meta.sealLimitHigh || meta.sealLimit : meta.sealLimit) || 20000;
+  }
+  /** 강화 값을 100 단위로. 한계가 100 의 배수가 아니어도(예 29,340) 끝까지 올릴 수 있게 마지막 칸은 한계로 붙인다. */
+  function snapSeal(v, limit) {
+    var n = Math.max(0, Math.round((Number(v) || 0) / SEAL_STEP) * SEAL_STEP);
+    return n >= Math.floor(limit / SEAL_STEP) * SEAL_STEP ? limit : n;
+  }
+
   var API = {
-    MAX_LEVEL: MAX_LEVEL, MAX_EVO: MAX_EVO, PASSIVE_COUNT: PASSIVE_COUNT,
+    MAX_LEVEL: MAX_LEVEL, LEGACY_MAX_LEVEL: LEGACY_MAX_LEVEL, MAX_EVO: MAX_EVO, PASSIVE_COUNT: PASSIVE_COUNT,
     RUNE_UNLOCK_STAR: RUNE_UNLOCK_STAR,
     runeCoef: runeCoef, sigilCap: sigilCap, pevoCap: pevoCap,
     unlockedPassives: unlockedPassives, levelablePassives: levelablePassives,
     canUnlockRune: canUnlockRune, slotState: slotState,
     normalize: normalize, scaleStat: scaleStat, scaleAtkHp: scaleAtkHp,
+    sealLimitOf: sealLimitOf, snapSeal: snapSeal,
   };
 
   root.SPEC = API;

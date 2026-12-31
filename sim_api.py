@@ -12,6 +12,7 @@ from woofia_sim.harness import CharSpec, default_priority, first_fatal_turn, run
 from woofia_sim.altar import altar_season, resolve_altars, summarize as altar_summary, parse_sync_groups, parse_ult_policy
 from woofia_sim.kit import resolve_kit
 from woofia_sim.stats import (
+    LEGACY_MAX_LEVEL,
     MAX_EVO,
     MAX_LEVEL,
     Investment,
@@ -19,6 +20,7 @@ from woofia_sim.stats import (
     levelable_passives,
     pevo_cap,
     scale_atk_hp,
+    seal_limits,
     unlocked_passives,
 )
 
@@ -54,7 +56,7 @@ _chars = json.load(open(os.path.join(DATA, "chars.json"), encoding="utf-8"))
 _skills = json.load(open(os.path.join(DATA, "skills.json"), encoding="utf-8"))
 _CHAR_IDS = sorted(int(k) for k in _chars)   # chars.json의 모든 캐릭터 (XXL 34 + XL 최유희 10303 등)
 
-_INV = Investment(level=60, evo=5, compat=5)
+_INV = Investment(evo=5, compat=5)          # 최대 육성(레벨 기본값 = 상한)
 _meta_cache: list | None = None
 
 
@@ -160,6 +162,7 @@ def char_meta(cid: int) -> dict:
     cd = kit.fatal.cd
     first_fatal = first_fatal_turn(kit)   # 첫 필살 사용 가능 턴 = max(1, cd+1턴차 CD 변동+1) — auto_rotation 과 같은 공식
     apt = _actions_per_turn(kit)
+    seal_low, seal_high = seal_limits(c["rarity"], kit.element)
     return {"id": cid, "name": c.get("name_kr", str(cid)),
             "element": el_kr, "elementKey": el_key, "role": ROLE.get(kit.kind, "?"),
             "atk": round(kit.atk), "hp": round(kit.hp),
@@ -183,8 +186,8 @@ def char_meta(cid: int) -> dict:
             # 도장 잠금해제를 끈 슬롯(육성 설정)의 턴당 행동 수 — 이태호의 턴당 2회는 도장 패시브에서 나온다.
             # UI 가 그 동료의 턴 칸 수를 엔진(base_actions)과 같게 맞추는 데 쓴다.
             "actionsPerTurnNoRune": _actions_per_turn(resolve_kit(cid, _INV, 10, False)) if apt > 1 else 1,
-            # 도장강화 한계: XL(rarity 3)=18000, XXL은 빛/어둠 23000 / 그 외 20000
-            "sealLimit": 18000 if c.get("rarity") == 3 else (23000 if kit.element in (4, 5) else 20000),
+            # 도장 제련 한계(ATK+HP 합): sealLimit = 레벨 60 이하(6단계), sealLimitHigh = 61 이상(7단계)
+            "sealLimit": seal_low, "sealLimitHigh": seal_high,
             # 방어 시 필살 CD 감소: max=최대감소량(히토하 1 · 모이루 3). 모이루처럼 스택 기반이면
             # perStack/cap이 실려, UI 플래너가 '아군 평타 수 → 실제 추격 중첩'으로 CD를 추정한다.
             "cdDefendReduce": _cd_defend_info(kit)["max"],
@@ -341,8 +344,9 @@ def run_sim(cfg: dict) -> dict:
         spec_on = bool(m.get("specOn"))          # 스펙 설정을 켠 슬롯만 개별 육성 적용
         specs.append(CharSpec(
             int(m["id"]), skill_level=int(m.get("skill", 10)),
-            # 꺼져 있으면 CharSpec 기본값(Lv60·★5·Bond5·전 슬롯 10)이 그대로 = 풀육성
-            **(_spec_fields(m) if spec_on else {}),
+            # 꺼져 있으면 최대 육성(★5·Bond5·전 슬롯 10 = CharSpec 기본값). 레벨은 화면이 실어 보낸 상한을 쓰고,
+            # 없으면 2.7 까지의 상한(60) — 상한이 오르기 전 화면·도구의 요청이 그때 결과를 그대로 낸다.
+            **(_spec_fields(m) if spec_on else {"level": _clamp(m.get("level"), 1, MAX_LEVEL, LEGACY_MAX_LEVEL)}),
             # 스펙이 꺼져 있으면 풀육성 기준 = 도장 해제 상태
             rune=(bool(m.get("rune", True)) if spec_on else True),
             position=int(m["position"]),
