@@ -1,5 +1,28 @@
 {
  "_comment": "English translation of kr.json (tidied patch notes). Same versions, same items order/count, one details line per Korean line. Terms follow dashboard_v2/i18n/en.json.",
+ "2.7.1": {
+  "title": "Companion level cap raised to 70",
+  "items": [
+   {
+    "text": "The simulator now supports the companion level cap of 70. Companions without build settings are calculated at max build with Lv70.",
+    "details": [
+     "You can set the level from 1 to 70 in the build window. For companions still at Lv60, turn on ‘Use build settings’ and set the level to 60.",
+     "From level 61, the Sigil boost cap is XXL 32600 · Light/Dark-element XXL 37500 · XL 29340."
+    ]
+   },
+   {
+    "text": "Records and share codes saved before 2.7.1 are calculated at Lv60, as they were. Press ‘Raise to Lv70’ below the team to switch the whole team to Lv70 at once.",
+    "details": [
+     "Your work in progress (the state before reloading) carries over to Lv70. Sigil boost values are fitted to the new cap with the same ATK to HP ratio.",
+     "In Team comparison, companions below Lv70 show their level next to the slot number."
+    ]
+   },
+   {
+    "text": "In teams opened from a share code, editing a companion whose Sigil boost is all in HP no longer drops the boost from the calculation.",
+    "details": []
+   }
+  ]
+ },
  "2.7": {
   "title": "New companion ‘Winter Envoy Klaus’",
   "items": [

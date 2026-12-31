@@ -5,7 +5,7 @@
 import { fmt, fmtShort, IMBUEON_ID, DUMMY_EL } from '../core/format.js';
 import { buildCompareCfg } from '../core/payload.js';
 import { normalizeSyncGroups, swapSyncPositions, teamOrder, adoptLegacyPlans, effectiveTeam, lockedWithin, isFullyLocked, makeEnv, withPinsRow, pinsRowOf } from '../core/plan.js';
-import { promoteLegacySpec } from '../core/spec.js';
+import { MAX_LEVEL, specInv, teamFromSnap } from '../core/spec.js';
 
 const clone = v => (v == null ? v : JSON.parse(JSON.stringify(v)));
 const HITS = ['0', '1', '2', '3', '4', '5', 'all'];
@@ -47,8 +47,7 @@ function openCompare(ctx, prev) {
     const rec = recId ? recOf(recId) : null;
     if (rec && rec.snap) {
       const snap = rec.snap;
-      const roster0 = (snap.team || []).slice(0, 5).map(x => (x ? promoteLegacySpec(clone(x)) : null));
-      while (roster0.length < 5) roster0.push(null);
+      const roster0 = teamFromSnap(snap).slice(0, 5);
       side.runs = +snap.runs || 50; side.turns = +snap.turns || 30;
       // v1 직접 계획 → 고정 칸, v1 완전 수동 → 잠긴 턴(메인 applySnap 과 같은 읽기 호환)
       const env = makeEnv({ chars: chars(), altar: S().altar, team: roster0 });
@@ -231,6 +230,8 @@ function openCompare(ctx, prev) {
     const cell = (c, sd) => {
       if (!c) return h('div', { class: 'cmp-cell empty' });
       const v = dmgOf(sd, c.id);
+      const level = specInv(c.slot).level;                 // 레벨 상한이 오르기 전 기록과 비교할 때 알아볼 수 있게
+      const lvText = level < MAX_LEVEL && t('team.slot.chip.level', { n: level });
       const list = members(sd), k = list.findIndex(x => x.idx === c.idx);
       const open = e => {
         C.menu(e.currentTarget, [
@@ -239,9 +240,9 @@ function openCompare(ctx, prev) {
         ]);
       };
       return h('div', { class: 'cmp-cell' },
-        h('button', { type: 'button', class: 'cmp-cbtn', 'aria-label': t('cmp.cell.aria', { name: nameOf(c.id), pos: c.pos }), onClick: open },
+        h('button', { type: 'button', class: 'cmp-cbtn', 'aria-label': [t('cmp.cell.aria', { name: nameOf(c.id), pos: c.pos }), lvText].filter(Boolean).join(' · '), onClick: open },
           h('img', { src: `icons/${c.id}.png`, alt: '' }),
-          h('span', { class: 'cmp-cn' }, nameOf(c.id), h('small', {}, t('cmp.pos', { n: c.pos }))),
+          h('span', { class: `cmp-cn${lvText ? ' has-lv' : ''}` }, h('span', {}, nameOf(c.id)), h('small', {}, [t('cmp.pos', { n: c.pos }), lvText].filter(Boolean).join(' · '))),
           h('span', { class: 'cmp-cv' }, v == null ? '—' : fmtShort(v)),
           h('span', { class: 'cmp-cbar' }, h('i', { style: { width: v == null ? '0%' : `${v / mx * 100}%` } }))),
         h('span', { class: 'cmp-mv' },

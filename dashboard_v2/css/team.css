@@ -14,6 +14,10 @@
 .slot.is-over .slot-btn { border-color: var(--accent-solid); box-shadow: 0 0 0 1px var(--accent-solid); }
 .slot-ghost { position: fixed; z-index: var(--z-toast); pointer-events: none; margin: 0; box-shadow: var(--shadow-lg); cursor: grabbing; opacity: .95; }
 
+/* 레벨 상한이 오르기 전 편성 안내 + 한 번에 올리기 */
+.slots-note { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin-top: var(--space-3); font: var(--text-body-sm); color: var(--text-secondary); }
+.slots-note[hidden] { display: none; }
+
 /* 목록 머리: 자리 지정 안내 */
 .pick-hint { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: auto; font: var(--text-body-sm); color: var(--accent-text); }
 .pick-cancel { border: 0; background: transparent; padding: 0 var(--space-1); min-height: 28px; font: var(--text-body-sm); font-weight: 600; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; }

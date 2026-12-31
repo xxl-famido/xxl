@@ -12,6 +12,8 @@ import { ultOf, ultIsDefault, normalizeSyncGroups, syncOtherOf, syncOtherDefault
 import { makeLabel } from './format.js';
 
 export const CID0 = 10000;
+/** 스냅샷 fullLv(최대 육성 레벨) 중 코드에 싣는 값. 기록 플래그의 3번째 비트부터 '순번+1' 로 들어간다(0 = 표지 없음 = 60). 상한이 또 오르면 뒤에 덧붙인다. */
+const FULL_LV_STEPS = [70];
 const _TK = '평궁방';
 const _PT = '0123456789abcde';
 
@@ -233,7 +235,8 @@ export function packRecords(arr, v2) {
   for (const r of arr) {
     const sn = packSn(r.snap);
     if (sn === null) return null;
-    out.push(trimDef([r.id, r.name || '', r.total || 0, (r.locked ? 1 : 0) | (r.pinned ? 2 : 0), sn], [null, '', 0, 0, null]));
+    const flags = (r.locked ? 1 : 0) | (r.pinned ? 2 : 0) | ((FULL_LV_STEPS.indexOf(r.snap.fullLv) + 1) << 2);
+    out.push(trimDef([r.id, r.name || '', r.total || 0, flags, sn], [null, '', 0, 0, null]));
   }
   return out;
 }
@@ -242,6 +245,7 @@ export function unpackRecords(arr, v2, chars = {}) {
   return arr.map((a) => {
     const [id, name = '', total = 0, flags = 0, snap] = a;
     const sn = unpackSn(snap), r = { id, label: makeLabel(sn.team, sn.turns, total, chars), snap: sn, total };
+    const step = flags >> 2; if (step > 0) sn.fullLv = FULL_LV_STEPS[Math.min(step, FULL_LV_STEPS.length) - 1];
     if (name) r.name = name; if (flags & 1) r.locked = true; if (flags & 2) r.pinned = true; return r;
   });
 }

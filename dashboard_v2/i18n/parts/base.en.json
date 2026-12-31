@@ -122,7 +122,7 @@
  "result.title": "Results",
  "result.when": "{turns} turns · {runs} runs · {n} enemies ({element}) · altar {altar}",
  "runbar.last": "Last result",
- "team.allMax": "All at max build (Lv60 · ★5 · Compatibility 5 · Skill Lv10 · Sigil unlocked)",
+ "team.allMax": "All at max build (Lv70 · ★5 · Compatibility 5 · Skill Lv10 · Sigil unlocked)",
  "team.filter.element.aria": "Element",
  "team.filter.role.aria": "Position",
  "team.roster.count": "Team {n}/5",

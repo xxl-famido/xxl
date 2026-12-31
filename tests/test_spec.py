@@ -1,4 +1,4 @@
-"""성급별 해금 규칙과 슬롯별 스킬 레벨 회귀.
+"""레벨 상한·성급별 해금 규칙·슬롯별 스킬 레벨 회귀.
 
 게이팅 값은 게임 ``TCharacterStarData`` 구조(UnlockPassiveSkillCount /
 UnlockPassiveSkillLevelUpCount / CanUnlockRune)에서 왔고, 실제 수치는 인게임
@@ -8,13 +8,17 @@ from __future__ import annotations
 
 import pytest
 
+import sim_api
 from woofia_sim.harness import CharSpec, run_team
 from woofia_sim.kit import resolve_kit
 from woofia_sim.stats import (
+    LEGACY_MAX_LEVEL,
+    MAX_LEVEL,
     Investment,
     can_unlock_rune,
     levelable_passives,
     pevo_cap,
+    seal_limits,
     unlocked_passives,
 )
 
@@ -65,12 +69,69 @@ def test_per_slot_skill_level_applies() -> None:
     assert weak.total_damage < full.total_damage
 
 
-def test_defaults_match_legacy_full_investment() -> None:
-    """기본 CharSpec = 기존 하드코딩(Lv60·★5·Bond5·전 슬롯 10·도장 ON)."""
-    legacy = resolve_kit(KARAT, Investment(level=60, evo=5, compat=5), 10, True)
+def test_defaults_are_full_investment() -> None:
+    """기본 CharSpec = 최대 육성(레벨 상한·★5·Bond5·전 슬롯 10·도장 ON)."""
+    full = resolve_kit(KARAT, Investment(level=MAX_LEVEL, evo=5, compat=5), 10, True)
     now = resolve_kit(KARAT, CharSpec(KARAT).investment(), CharSpec(KARAT).levels(), True)
-    assert (now.atk, now.hp) == (legacy.atk, legacy.hp)
-    assert [p.slot for p in now.passives] == [p.slot for p in legacy.passives]
+    assert (now.atk, now.hp) == (full.atk, full.hp)
+    assert [p.slot for p in now.passives] == [p.slot for p in full.passives]
+
+
+# ── 레벨 상한 70 (2.7.1) ─────────────────────────────────────────────────────
+
+# 인게임 Lv70·★5·적합도 최대 ATK/HP (2026-12-30 업데이트). XXL·XL, 빛·어둠 포함.
+INGAME_LV70 = {10421: (48334, 195163), 10443: (57114, 218374), 10450: (49899, 249931),
+               CHOI: (41488, 188364), 10301: (37573, 207776)}
+
+
+@pytest.mark.parametrize("cid,want", INGAME_LV70.items())
+def test_level70_stats_match_ingame(cid: int, want: tuple[int, int]) -> None:
+    kit = resolve_kit(cid, Investment(level=70, evo=5, compat=5), 10, True)
+    assert (kit.atk, kit.hp) == want
+
+
+def test_level_cap() -> None:
+    assert (MAX_LEVEL, LEGACY_MAX_LEVEL) == (70, 60)
+    assert Investment(level=99).normalized().level == 70
+    assert Investment(level=0).normalized().level == 1
+
+
+@pytest.mark.parametrize("rarity,element,want", [
+    (4, 1, (20000, 32600)), (4, 3, (20000, 32600)), (4, 4, (23000, 37500)), (4, 5, (23000, 37500)),
+    (3, 2, (18000, 29340)), (3, 5, (20700, 33750)), (2, 1, (0, 0))])
+def test_seal_limits(rarity: int, element: int, want: tuple[int, int]) -> None:
+    """도장 제련 한계(ATK+HP 합) — 레벨 60 이하 6단계, 61 이상 7단계."""
+    assert seal_limits(rarity, element) == want
+
+
+def test_api_meta_carries_seal_limits() -> None:
+    for m in sim_api.all_meta():
+        assert 0 < m["sealLimit"] < m["sealLimitHigh"], m["id"]
+    by_id = {m["id"]: m for m in sim_api.all_meta()}
+    assert (by_id[10421]["sealLimit"], by_id[10421]["sealLimitHigh"]) == (20000, 32600)
+    assert (by_id[10443]["sealLimit"], by_id[10443]["sealLimitHigh"]) == (23000, 37500)
+    assert (by_id[CHOI]["sealLimit"], by_id[CHOI]["sealLimitHigh"]) == (18000, 29340)
+
+
+def _api_total(member: dict) -> float:
+    cfg = {"team": [{"id": KARAT, "position": 1, **member}], "turns": 6, "dummies": 1,
+           "enemyHits": "0", "forceProc": True}
+    return sim_api.run_sim(cfg)["meta"]["total"]
+
+
+def test_api_spec_off_level_contract() -> None:
+    """육성 설정이 꺼진 동료 = 최대 육성. 레벨은 요청이 싣고, 없으면 2.7 까지의 상한(60)이라 옛 요청이 그대로 재현된다."""
+    def full(level: int) -> dict:
+        return {"specOn": True, "level": level, "evo": 5, "pevo": 0, "compat": 5}
+
+    lv60, lv70 = _api_total(full(60)), _api_total(full(70))
+    assert lv70 / lv60 == pytest.approx(1.05 ** 10, rel=1e-4)
+    assert _api_total({"specOn": False}) == lv60
+    assert _api_total({}) == lv60
+    assert _api_total({"specOn": False, "level": 70}) == lv70
+    assert _api_total({"specOn": False, "level": 999}) == lv70          # 상한으로 자름
+    assert _api_total({"specOn": False, "level": "x"}) == lv60          # 못 읽는 값 = 없는 것과 같다
+    assert _api_total(full(999)) == lv70
 
 
 def test_sigil_passive_appears_only_with_rune() -> None:

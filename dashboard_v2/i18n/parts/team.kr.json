@@ -12,6 +12,9 @@
   "team.slot.target.aria": "{n}번 · 동료를 고를 자리",
   "team.pick.hint": "{n}번 자리에 넣을 동료 선택",
   "team.pick.cancel": "취소",
+  "team.oldLv.note": "Lv{lv} 최대 육성 {n}명",
+  "team.oldLv.raise": "Lv{lv}으로 올리기",
+  "team.oldLv.done": "Lv{lv}으로 올렸습니다",
   "team.roster.empty": "조건에 맞는 동료 없음",
   "team.roster.reset": "필터 초기화",
 

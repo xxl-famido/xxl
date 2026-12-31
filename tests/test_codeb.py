@@ -48,7 +48,7 @@ def _hits(res, turn=None):
 
 
 def _base_atk_eff(rune: bool = True) -> float:
-    kit = resolve_kit(CODEB, Investment(level=60, evo=5, compat=5), 10, rune)
+    kit = resolve_kit(CODEB, CharSpec(CODEB).investment(), 10, rune)
     return kit.atk * 1.15            # 파4 주먹이 단단해진다: 자신 기초 ATK +15%
 
 

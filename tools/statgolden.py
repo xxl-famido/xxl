@@ -6,7 +6,7 @@
 평소에는 ``tests/test_spec_js.py`` 가 임시 파일로 만들어 돌리므로 산출물을
 저장소에 두지 않는다(전 캐릭 × 전 격자는 수 MB). CLI는 수동 확인용이다.
 
-경계를 일부러 밟는다: 시길 문턱(15/20/…/60)과 그 직전 레벨, 성급별 진화 상한,
+경계를 일부러 밟는다: 시길 문턱(15/20/…/60)과 그 직전 레벨, 레벨 상한(70)과 그 너머, 성급별 진화 상한,
 희귀도 3/4 분기 — 상한·계수 분기가 전부 걸리게 하려는 것.
 """
 from __future__ import annotations
@@ -20,7 +20,9 @@ sys.path.insert(0, str(ROOT))
 
 from woofia_sim.kit import PASSIVE_SLOTS                          # noqa: E402
 from woofia_sim.stats import (                                    # noqa: E402
+    LEGACY_MAX_LEVEL,
     MAX_EVO,
+    MAX_LEVEL,
     Investment,
     can_unlock_rune,
     levelable_passives,
@@ -29,7 +31,7 @@ from woofia_sim.stats import (                                    # noqa: E402
     unlocked_passives,
 )
 
-LEVELS = (1, 14, 15, 29, 30, 44, 45, 59, 60)
+LEVELS = (1, 14, 15, 29, 30, 44, 45, 59, 60, 61, 69, MAX_LEVEL, MAX_LEVEL + 1)
 COMPATS = (0, 3, 5)
 SIGILS = (0, 1, 10)
 SLOTS = ("basicAtk", "ultimate", "sigil", *PASSIVE_SLOTS)
@@ -89,12 +91,14 @@ def build_golden() -> dict:
                             add(c, Investment(level=level, evo=evo, pevo=pevo,
                                               sigil=sigil, compat=compat))
 
-    for c in chars:                                # 전 캐릭터 × 요지 3종
-        add(c, Investment(level=60, evo=5, compat=5))          # 기본(풀육성)
+    for c in chars:                                # 전 캐릭터 × 요지 4종
+        add(c, Investment(evo=5, compat=5))                    # 기본(풀육성 = 레벨 상한)
+        add(c, Investment(level=LEGACY_MAX_LEVEL, evo=5, compat=5))   # 옛 상한의 풀육성
         add(c, Investment(level=1, evo=0, compat=0))           # 최소
         add(c, Investment(level=45, evo=3, pevo=19, sigil=10, compat=3))
 
     return {
+        "caps": {"maxLevel": MAX_LEVEL, "legacyMaxLevel": LEGACY_MAX_LEVEL},
         "gating": [{"evo": e, "unlocked": unlocked_passives(e),
                     "levelable": levelable_passives(e),
                     "rune": can_unlock_rune(e), "pevoCap": pevo_cap(e)}

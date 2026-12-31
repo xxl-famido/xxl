@@ -54,7 +54,9 @@ async function main() {
       get altarCfg(){return altarCfg}, get altarData(){return altarData},
       openAltar(){return openAltar()}, closeAltar(){return closeAltar()}, get CHARS(){return CHARS},
       altarPayload(){return altarPayload()}, snapshot(){return snapshot()}, applyAltarSnap(a){return applyAltarSnap(a)},
-      packSnapV2(s){return packSnapV2(s)}, unpackSnapV2(a){return unpackSnapV2(a)}, usesNew(r){return _usesNewFeatures(r)},
+      packSnapV2(s){return packSnapV2(s)}, unpackSnapV2(a){return unpackSnapV2(a)},
+      // 기록 단위 왕복 — 스냅샷의 fullLv(기준 레벨)는 기록 플래그 자리에 실린다
+      roundTripV2(s){return unpackRecords(JSON.parse(JSON.stringify(packRecords([{ id: 1, snap: s }], true))), true)[0].snap}, usesNew(r){return _usesNewFeatures(r)},
       looseEq(a,b){return looseEq(a,b)}, get team(){return team}, openModal(i){return openModal(i)}, closeCharModal(){return closeCharModal()},
       cdPlus(){return cdPlus()}, fcd(m){return fcd(m)}, ffat(m){return ffat(m)}, defaultPlan(m,n){return defaultPlan(m,n)},
       packSlot(s){return packSlot(s)}, unpackSlot(a){return unpackSlot(a)}, ultOf(s){return ultOf(s)},
@@ -217,7 +219,7 @@ async function main() {
     const packed = app.packSnapV2(snap);
     const tail = packed[packed.length - 1];
     if (tail !== '3:402//') bad(`공유 코드 꼬리 기대 '3:402//', ${JSON.stringify(tail)}`);
-    const back = app.unpackSnapV2(JSON.parse(JSON.stringify(packed)));
+    const back = app.roundTripV2(snap);
     if (!app.looseEq(snap, back)) bad('공유 코드 v2 왕복 불일치(altar)');
     else ok(`공유 코드 v2 왕복 (꼬리 ${tail})`);
     // OFF 기록: 꼬리가 비어 trim 되고, 복원하면 제단이 꺼진다
@@ -226,7 +228,7 @@ async function main() {
     if (snapOff.altar !== null) bad('OFF면 snapshot().altar 는 null');
     const packedOff = app.packSnapV2(snapOff);
     if (typeof packedOff[packedOff.length - 1] === 'string' && /^\d:/.test(packedOff[packedOff.length - 1])) bad('OFF인데 공유 코드에 제단 꼬리가 실림');
-    if (!app.looseEq(snapOff, app.unpackSnapV2(JSON.parse(JSON.stringify(packedOff))))) bad('OFF 기록 v2 왕복 불일치');
+    if (!app.looseEq(snapOff, app.roundTripV2(snapOff))) bad('OFF 기록 v2 왕복 불일치');
     else ok('OFF 기록: 꼬리 생략 · 왕복 일치');
     app.applyAltarSnap(back.altar);                  // 복원 → ON · 402 해제 · 층 전부 ON
     if (!app.altarOn || !app.altarCfg.floors[1].off[402] || !app.altarCfg.floors[3].on) bad('applyAltarSnap 복원 실패');

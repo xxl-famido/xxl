@@ -39,7 +39,7 @@ import hashlib
 import json
 import sys
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -61,6 +61,8 @@ _SOLO_DUMMIES = 3
 _SOLO_ENEMY_HITS = 3
 _SOLO_INCOMING_HP_PCT = 5      # 피격 반응(반격·배리어 소모) 경로까지 태우기 위한 최소 피해
 _DEFAULT_SEED = 0
+# 골든은 레벨 60 으로 고정한다 — 캐릭터 레벨 상한이 올라도 기준선이 흔들리지 않게(스탯은 레벨 배수라 규칙 검증에는 영향 없음).
+GOLDEN_LEVEL = 60
 # 고급 설정 타임라인 토큰 -> 엔진 액션 (sim_api._ACTION_TOKEN과 동일 어휘)
 _TOKEN = {"평": "basic", "궁": "fatal", "방": "defend"}
 
@@ -88,6 +90,7 @@ class Combo:
     seed: int = _DEFAULT_SEED
     turn_damage: tuple = ()          # 턴 피해 모드(턴별 최대HP %). () = 끔
     allow_death: bool = False        # HP 0 = 전투불능/이탈. 기본 False = 종전(1 하한) — 기존 골든 불변 유지
+    level: int = GOLDEN_LEVEL        # 팀 전원 레벨
 
     def config(self) -> dict:
         """골든에 함께 저장할 설정 스냅샷 (설정이 바뀌면 비교 대신 재생성하도록).
@@ -116,6 +119,8 @@ class Combo:
             cfg["allowDeath"] = True
         if self.turn_damage:
             cfg["turnDamage"] = list(self.turn_damage)
+        if self.level != GOLDEN_LEVEL:
+            cfg["level"] = self.level
         return _canonical(cfg)
 
 
@@ -369,6 +374,13 @@ def _team_combos() -> list[Combo]:
                    CharSpec(10439, position=3), CharSpec(10438, position=4)),
             turns=10, dummies=3, enemy_hits=2, incoming_hp_pct=5,
         ),
+        Combo(
+            name="team_level70",
+            purpose="레벨 70 최대 육성 — 기본 편성(아누비로스·임부언·파미도·리카노·하니엘)",
+            specs=(CharSpec(10401, position=1), CharSpec(10410, position=2), CharSpec(10421, position=3),
+                   CharSpec(10428, position=4), CharSpec(10425, position=5)),
+            turns=12, dummies=1, enemy_hits=3, incoming_hp_pct=10, level=70,
+        ),
     ]
 
 
@@ -405,7 +417,7 @@ def _log_fingerprint(result: TeamResult) -> tuple[str, dict, int]:
 def measure(combo: Combo) -> dict:
     """조합을 한 번 돌려 골든에 저장할 계측치를 만든다."""
     result = run_team(
-        list(combo.specs),
+        [replace(s, level=combo.level) for s in combo.specs],
         n_dummies=combo.dummies,
         max_turn=combo.turns,
         seed=combo.seed,

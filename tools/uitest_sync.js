@@ -65,6 +65,8 @@ async function main() {
       get turnOverrides(){return turnOverrides}, set turnOverrides(v){turnOverrides = v},
       openAdvPop(){return openAdvPop()}, closeAdv(){ if (advCloseFn) advCloseFn(); },
       snapshot(){return snapshot()}, packSnapV2(s){return packSnapV2(s)}, unpackSnapV2(a){return unpackSnapV2(a)},
+      // 기록 단위 왕복 — 스냅샷의 fullLv(기준 레벨)는 기록 플래그 자리에 실린다
+      roundTripV2(s){return unpackRecords(JSON.parse(JSON.stringify(packRecords([{ id: 1, snap: s }], true))), true)[0].snap},
       looseEq(a,b){return looseEq(a,b)}, migrateSnapSync(s){return migrateSnapSync(s)},
       ultOf(s){return ultOf(s)}, applyAltarSnap(a){return applyAltarSnap(a)}, get altarOn(){return altarOn},
       run(save){return run(save)}, get lastResult(){return lastResult}, get altarNames(){return altarNames},
@@ -242,7 +244,7 @@ async function main() {
     const packed = app.packSnapV2(snap);
     const tail = packed[packed.length - 1];
     if (tail !== '21bd*') bad(`공유 코드 꼬리 '21bd*' 기대, ${JSON.stringify(tail)}`);
-    const back = app.unpackSnapV2(JSON.parse(JSON.stringify(packed)));
+    const back = app.roundTripV2(snap);
     if (!app.looseEq(snap, back)) bad(`공유 코드 v2 왕복 불일치: ${JSON.stringify(back.sync)}`);
     else ok(`공유 코드 v2 왕복 (꼬리 ${tail})`);
     // 구 코드: 그룹이 제단 꼬리 안('3://|12a*')에 실려 있던 형식 → sync 로 옮겨지고 altar.groups 는 사라진다
